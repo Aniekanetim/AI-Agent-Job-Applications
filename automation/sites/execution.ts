@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import type { ApplicationTask } from "../workflow/application-state.js";
+import { assertRoleCv } from "../onboarding/documents.js";
 import { assertTaskActive } from "../workflow/task-control.js";
 import type { BrowserBackend } from "../browser/preferences.js";
 import { loadSites, matchesSite, type SiteRecord } from "./registry.js";
@@ -62,6 +63,7 @@ export function assertSiteAction(root: string, task: ApplicationTask, page: Site
   if (task.browserExecution?.activeBrowser !== binding.browser || page.browser !== binding.browser || page.sessionReference !== binding.sessionReference || page.url !== binding.url || !matchesSite(site, page.url) ||
     task.accessHandoffs?.some(h => h.state !== "resolved") || task.captchaHandoffs?.some(h => h.state !== "resolved") || task.blocker && (!task.blocker.resolvedAt || !task.blocker.resolutionEvidence) || !binding.access) throw new Error("Verify this website/account/session and resolve its actual blocker before credentials, upload or submission.");
   checkSiteEvidence(root, binding.access.context); checkSiteEvidence(root, binding.access.architecture);
+  if (action === "upload" || action === "submit") assertRoleCv(root, task.selectedRoleId!, task.cvSha256!);
   const { report } = reportFor(root, task, binding.access.report);
   if (!report.permittedActions.includes(action)) throw new Error("The observed access report does not authorize this action; inspect the actual page first.");
 }

@@ -251,6 +251,13 @@ test("selected task status explains an interrupted move or submission without wr
 
   const attempted = { ...f.task, checkpoint: "submissionAttempted" };
   const data = { ...loadTaskControl(f.root, f.task.taskId).data, task: attempted };
+  assert.match(status().nextActionMessage, /reconcile employment autofill/);
+  const prepared = writeFixture(f.root, controlPath, { ...data, task: { ...f.task, checkpoint: "prepared" } });
+  const review = status();
+  assert.equal(review.nextAction, "checkApplicationEligibility");
+  assert.match(review.nextActionMessage, /guarded submission procedure without a routine approval/);
+  assert.deepEqual(evidenceFile(f.root, controlPath), prepared);
+
   const pending = writeFixture(f.root, controlPath, data);
   assert.equal(status().checkpoint, "submissionAttempted");
   assert.equal(status().nextAction, "verifySubmission");

@@ -38,7 +38,10 @@ function taskGuidance(data: TaskControl) {
   if (!["To Do", "Email Alerts"].includes(folder) || task.checkpoint === "submissionAttempted") {
     return { nextAction: "inspectCheckpoint", reasonCode: "taskCheckpointNeedsReview", nextActionMessage: "Review the selected application's saved checkpoint." };
   }
-  return { nextAction: "checkApplicationEligibility", reasonCode: "applicationTicketActive", nextActionMessage: "Check eligibility before resuming the application." };
+  return { nextAction: "checkApplicationEligibility", reasonCode: "applicationTicketActive", nextActionMessage:
+    task.checkpoint === "prepared"
+      ? "Recheck eligibility, the current CV, saved fields, attachment and access. If all checks pass, use the guarded submission procedure without a routine approval request."
+      : "Check eligibility and reconcile employment autofill with the current role CV. Verify the selected attachment and continue the application." };
 }
 
 const args = process.argv.slice(2), command = args.shift() ?? "help";

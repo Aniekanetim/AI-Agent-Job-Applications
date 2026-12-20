@@ -17,6 +17,12 @@ Read AGENTS.md, SETUP.md, the local shared-progress counterpart when present,
 Job Context/README.md, Task Board/README.md, automation/README.md and
 Application Workflow/application-workflow.md. Follow the candidate's supplied
 application instructions without routine review gates.
+Select the role by duties and saved routing first. Reuse only verified portal
+copies or approved local documents for that role, even when filenames match.
+Reconcile employment autofill against the current designated role CV using
+section 4 of the application workflow. Correct application-only fields and
+verify attachment selection. Continue through guarded submission in the same
+run when eligible. Preserve pending actions and recover prior attempts first.
 
 For missing candidate setup, follow Application Workflow/onboarding-workflow.md.
 Reuse supplied CVs and populated private profiles. Ask only relevant missing
