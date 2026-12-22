@@ -1,3 +1,4 @@
+import type { ChallengeWatch, ClearanceObservation } from "./challenge-watch.js";
 import type { Page } from "playwright";
 
 export type CaptchaInspection = { state: "humanRequired" | "cleared" | "notObserved" | "unknown"; provider: "hcaptcha" | null };
@@ -27,4 +28,23 @@ export function assertCaptchaInspection(inspection: CaptchaInspection, expected:
   if (inspection.state !== "cleared" && !(inspection.state === "notObserved" && !expected)) {
     throw new Error("CAPTCHA needs human completion or a current clearance check; preserve the checkpoint and do not submit.");
   }
+}
+
+/** Inspect the original Page only. The site adapter verifies the actual vacancy and form. */
+export async function observeCheckedWidget(page: Page, watch: ChallengeWatch,
+  signal: AbortSignal, verifyDraft: (page: Page, signal: AbortSignal) => Promise<{
+    url: string; sessionReference: string; sessionVerified: boolean; sameVacancyVerified: boolean;
+    outcome: "notSubmitted" | "unknown" | "confirmed"; draftReference: string | null;
+    fieldsReviewed: boolean; cvChecked: boolean;
+  }>): Promise<ClearanceObservation | undefined> {
+  if (watch.browser !== "playwright" || signal.aborted || page.isClosed()) return;
+  const original = page.url();
+  if ((await inspectHcaptcha(page)).state !== "cleared" || signal.aborted) return;
+  const draft = await verifyDraft(page, signal);
+  if (signal.aborted || page.isClosed() || original !== page.url() || !draft.sessionVerified ||
+      !draft.sameVacancyVerified || draft.sessionReference !== watch.sessionReference ||
+      draft.outcome !== "notSubmitted" || !draft.fieldsReviewed || !draft.cvChecked ||
+      (await inspectHcaptcha(page)).state !== "cleared" || page.url() !== original || signal.aborted) return;
+  return { ...watch, ...draft, observedAt: new Date().toISOString(), clearance: "checkedWidget",
+    observedState: "Visible hCaptcha checkbox checked before and after same-draft verification" };
 }

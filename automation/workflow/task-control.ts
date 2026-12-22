@@ -1,3 +1,4 @@
+import { resolveObservedChallenge, syncChallengeWatch } from "../browser/challenge-watch.js";
 import fs from "node:fs";
 import { basename, dirname, relative, resolve, isAbsolute } from "node:path";
 import { randomUUID } from "node:crypto";
@@ -39,7 +40,11 @@ export function loadTaskControl(root: string, id: string) {
   if (data) ticketFolder(data.path);
   return { data, revision: found.revision };
 }
-function save(root: string, data: TaskControl, revision: string | null) { savePrivateJson(root, controlPath(data.taskId), data, revision); }
+function save(root: string, data: TaskControl, revision: string | null) {
+  savePrivateJson(root, controlPath(data.taskId), data, revision);
+  if (data.task.captchaHandoffs?.length || data.task.accessHandoffs?.length)
+    syncChallengeWatch(root, data);
+}
 function authority(root: string, ref: FileEvidence) { readEvidence(root, ref); }
 /** Validate before reading or writing any selected ticket; never traverse inactive queues. */
 export function privateTicket(root: string, path: string) {
@@ -208,6 +213,7 @@ export interface TransitionOptions {
   authority: FileEvidence; cleanupAuthority?: FileEvidence;
   /** A selected To Do file moved by the user, verified against its saved original hash. */
   userMoved?: boolean;
+  challengeObservation?: FileEvidence;
 }
 
 function verifiedUnblock(root: string, data: TaskControl, ref: FileEvidence) {
@@ -251,6 +257,10 @@ export function transitionTask(o: TransitionOptions) {
     if (data.task.submissionResolution) authority(o.root, data.task.submissionResolution.evidence);
     const d: TaskDecision = { id: randomUUID(), action: o.action, from, to, reason: o.reason, actor: o.actor, observedAt: o.observedAt, authority: o.authority };
     validateDecision(d);
+    if (o.challengeObservation) {
+      if (o.action !== "unblock" || from !== "Blocked") throw new Error("Select a parked challenge.");
+      data.task = resolveObservedChallenge(o.root, data, o.challengeObservation);
+    }
     if (o.action === "unblock") verifiedUnblock(o.root, data, o.authority);
     assertTaskMove(data.task, from, to, d);
     const destination = `Task Board/${to}/${basename(data.path)}`;
@@ -264,6 +274,9 @@ export function transitionTask(o: TransitionOptions) {
       const current = loadInboxState(o.root).state.messages.find(r => messageKey(r.identity) === messageKey(source.identity));
       const vacancy = current?.vacancies.find(v => v.vacancyKey === source.vacancyKey);
       if (!current || !vacancy || vacancy.taskId !== data.taskId || vacancy.disposition === "applied") throw new Error("Preserve this source's confirmed application and exact task association.");
+      if (o.challengeObservation && (vacancy.disposition !== "blocked" || vacancy.taskPath !== data.path ||
+          vacancy.taskEvidence?.sha256 !== data.ticket.sha256 || current.cleanupState !== "notReady"))
+        throw new Error("Reconcile the original challenge ticket and protected email source.");
       if (current.cleanupState === "cleanupPending") throw new Error("Resolve the owned cleanup attempt before starting a task move.");
       source.completed = !!source.completed || terminalCleanup(current);
     }

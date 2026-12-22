@@ -1,3 +1,5 @@
+import { resumeObservedChallenge } from "../browser/challenge-recovery.js";
+import { evidenceFile } from "../email/evidence.js";
 import { reconcileRoleCv } from "./role-review.js";
 import { acquireOwnership } from "./ownership.js";
 import { assertTaskActive, taskOwnershipKey } from "./task-control.js";
@@ -52,7 +54,7 @@ function option(key: string) { const i = args.indexOf(`--${key}`); if (i < 0 || 
 const root = args.includes("--root") ? resolve(option("root")) : resolve(dirname(fileURLToPath(import.meta.url)), "../../../..");
 try {
   let result: unknown;
-  if (command === "help") result = { commands: ["work", "reconcile-cv --file .local/proposal.json", "bind --file .local/proposal.json", "write --file .local/proposal.json", "transition --file .local/proposal.json", "pickup --file .local/proposal.json", "recover --task-id ID", "status --task-id ID", "checkpoint --file .local/proposal.json", "refresh --file .local/proposal.json", "action-authorize --file .local/proposal.json", "action-invoke --task-id ID --token TOKEN", "action-observe --file .local/proposal.json"], note: "No command opens a website or calls an email provider. Use private JSON proposals and actual saved decision evidence. Task cancellation is separate from email native-cancel." };
+  if (command === "help") result = { commands: ["work", "challenge-observe --file .local/observation.json", "reconcile-cv --file .local/proposal.json", "bind --file .local/proposal.json", "write --file .local/proposal.json", "transition --file .local/proposal.json", "pickup --file .local/proposal.json", "recover --task-id ID", "status --task-id ID", "checkpoint --file .local/proposal.json", "refresh --file .local/proposal.json", "action-authorize --file .local/proposal.json", "action-invoke --task-id ID --token TOKEN", "action-observe --file .local/proposal.json"], note: "No command opens a website or calls an email provider. Use private JSON proposals and actual saved decision evidence. Task cancellation is separate from email native-cancel." };
   else if (command === "work") result = boardWork(root);
   else if (command === "recover") result = recoverTaskTransition(root, option("task-id"));
   else if (command === "status") {
@@ -70,7 +72,8 @@ try {
   else {
     const proposal = readPrivateJson(root, option("file")).data as any;
     if (!proposal || typeof proposal !== "object") throw new Error("Supply a private proposal with the actual selected task and evidence.");
-    if (command === "write") { if (typeof proposal.content !== "string") throw new Error("Supply reviewed ticket content in the private proposal."); result = saveTaskTicket(root, proposal.taskId, Buffer.from(proposal.content), proposal.expectedHash); }
+    if (command === "challenge-observe") result = resumeObservedChallenge(root, evidenceFile(root, option("file")));
+    else if (command === "write") { if (typeof proposal.content !== "string") throw new Error("Supply reviewed ticket content in the private proposal."); result = saveTaskTicket(root, proposal.taskId, Buffer.from(proposal.content), proposal.expectedHash); }
     else if (command === "reconcile-cv") {
       const owner = acquireOwnership(root, taskOwnershipKey(proposal.taskId));
       try {
