@@ -73,7 +73,7 @@ Create one independent profile per user-selected role. A CV mentioning support w
 
 ### Register role-specific CVs
 
-For each enabled role, record each approved upload version in its private Documents/README.local.md on a separate line using this format (replace both placeholders):
+For first import and every replacement, attach designatedCvs to the Documents/README.local.md write in the focused response journal. Include the complete current set of inspected UploadDocument objects from automation/onboarding/documents.ts. Use repository-relative paths with forward slashes for each role's original and upload file. Preserve ordinary history in the proposed content. The journal verifies the bytes and renders approval lines automatically during save and recovery. Do not hand-edit these lines or include a superseded version. The resulting format is
 
 ```text
 Approved CV SHA-256: <lowercase SHA-256> | <exact filename in this Documents folder>

@@ -305,3 +305,22 @@ test("explicit resume recovers a staged reply before re-presenting its question"
   assert.equal(fs.readFileSync(resolve(root, qa), "utf8"), "Remote only; unrelated facts preserved.");
   assert.notEqual(resumeOnboarding(root, "synthetic-continue-again", later).next.action, "repeatOnRequest");
 });
+
+test("journal registers and replaces inspected role CVs without deleting history", t => {
+  const { root, write } = sandbox(t);
+  const folder = "Job Context/Candidate/Role Profiles/QA/Documents/";
+  const index = folder + "README.local.md";
+  for (const version of ["first", "second"]) {
+    const path = folder + version + ".txt", sha256 = digest(version);
+    write(path, version);
+    const proposal = response(root, version, [decision("cv", index)], {
+      [index]: version === "first" ? "History" : fs.readFileSync(resolve(root, index), "utf8")
+    });
+    if (version === "second") proposal.answers[0].kind = "correction";
+    proposal.writes[0].designatedCvs = [{ roleId: "qa", path, version, sha256, originalPath: path,
+      originalSha256: sha256, derivation: "original", inspectedEvidenceReference: "inspection" }];
+    applyResponse(root, proposal);
+    assert.equal(fs.readFileSync(resolve(root, index), "utf8"), "History\nApproved CV SHA-256: " + sha256 + " | " + version + ".txt\n");
+    assert.equal(fs.readFileSync(resolve(root, folder + "first.txt"), "utf8"), "first");
+  }
+});

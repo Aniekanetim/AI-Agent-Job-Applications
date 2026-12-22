@@ -40,35 +40,74 @@ export function inspectUploadDocument(root: string, document: UploadDocument,
     format: extension, bytes, portalCompatibility: requirements ? "checkedAgainstObservedRequirements" : "requiresPortalCheck" };
 }
 
-/** A portal filename cannot establish the role or version. Check the approved local bytes.
- * The browser workflow separately verifies which attachment the form actually selected. */
-export function assertRoleCv(root: string, roleId: string, sha256: string) {
-  const candidate = resolve(root, "Job Context/Candidate");
-  const routing = resolve(candidate, "role-routing.local.md");
-  if (!existsSync(routing)) return; // Legacy workflows without a private routing table.
-  const rows = readFileSync(routing, "utf8").split(/\r?\n/)
-    .filter(line => line.trim().startsWith("|"))
+export function routingRows(root: string, proposed?: string) {
+  const path = resolve(root, "Job Context/Candidate/role-routing.local.md");
+  const routing = proposed ?? (existsSync(path) ? readFileSync(path, "utf8") : undefined);
+  return routing?.split(/\r?\n/).filter(line => line.trim().startsWith("|"))
     .map(line => line.split("|").slice(1).map(cell => cell.trim()));
+}
+
+export function roleFolder(rows: string[][], roleId: string) {
   const matches = rows.filter(row => row[0] === roleId);
-  if (matches.length !== 1 || !/^yes$/i.test(matches[0][2]) ||
-      /[.: ]$/.test(matches[0][1]) || matches[0][1].includes(":") ||
-      !/^Role Profiles\/[^/\\]+$/.test(matches[0][1]) || !/^[a-f0-9]{64}$/i.test(sha256)) {
+  const path = matches[0]?.[1];
+  if (!roleId || matches.length !== 1 || !/^yes$/i.test(matches[0][2]) ||
+      !/^Role Profiles\/[^/\\:]+$/.test(path) || /[. ]$/.test(path) ||
+      rows.some(row => row !== matches[0] && row[1]?.toLowerCase() === path.toLowerCase() && /^yes$/i.test(row[2])))
     throw new Error("Select one enabled role from the private routing table.");
-  }
-  const folder = resolve(candidate, matches[0][1], "Documents");
-  const index = resolve(folder, "README.local.md");
+  return "Job Context/Candidate/" + path + "/Documents";
+}
+
+const marker = "Approved CV SHA-256: ";
+function localFile(root: string, folder: string, name: string) {
+  if (!/^[^/\\:|\r\n]+\.(pdf|docx|txt)$/i.test(name) || name.trim() !== name)
+    throw new Error("Invalid approved CV filename.");
+  const path = folder + "/" + name;
+  if (relative(realpathSync(root), realpathSync(resolve(root, path))) !== relative(root, resolve(root, path)))
+    throw new Error("The selected role CV points outside its document folder.");
+  return path;
+}
+
+/** Render the complete current set into the existing response journal proposal. */
+export function registerCvs(root: string, index: string, content: string, documents: UploadDocument[], routing?: string) {
+  if (!Array.isArray(documents) || !documents.length) throw new Error("Designate the current inspected CVs.");
+  const rows = routingRows(root, routing) ?? [];
+  const lines = documents.map(doc => {
+    const folder = roleFolder(rows, doc.roleId);
+    if (index !== folder + "/README.local.md") throw new Error("Wrong role document index.");
+    for (const path of [doc.path, doc.originalPath]) {
+      if (path !== localFile(root, folder, path.split("/").at(-1)!)) throw new Error("Wrong role CV path.");
+    }
+    inspectUploadDocument(root, doc);
+    return marker + doc.sha256 + " | " + doc.path.split("/").at(-1);
+  });
+  if (new Set(documents.map(d => d.sha256)).size !== lines.length) throw new Error("Duplicate CV version.");
+  const eol = content.includes("\r\n") ? "\r\n" : "\n";
+  return content.split(/\r?\n/).filter(line => !line.startsWith(marker.trimEnd())).join(eol).trimEnd()
+    + eol + lines.join(eol) + eol;
+}
+
+export function approvedCvs(root: string, roleId: string) {
+  const rows = routingRows(root);
+  if (!rows) return;
+  const folder = roleFolder(rows, roleId);
+  const index = resolve(root, folder, "README.local.md");
   const lines = existsSync(index) ? readFileSync(index, "utf8").split(/\r?\n/) : [];
-  const approvals = lines.filter(line => line.startsWith("Approved CV SHA-256:"));
-  // Preserve legacy single-profile indexes until first designation or role expansion.
+  const approvals = lines.filter(line => line.startsWith(marker.trimEnd()));
   if (!approvals.length && rows.filter(row => /^yes$/i.test(row[2])).length === 1) return;
-  const prefix = "Approved CV SHA-256: " + sha256.toLowerCase() + " | ";
-  const names = approvals.filter(line => line.startsWith(prefix)).map(line => line.slice(prefix.length).trim());
-  if (names.length !== 1 || !/^[^/\\:]+\.(pdf|docx|txt)$/i.test(names[0])) {
-    throw new Error("Verify the approved CV for the selected role before continuing.");
-  }
-  const file = realpathSync(resolve(folder, names[0]));
-  if (relative(realpathSync(root), file) !== relative(root, resolve(folder, names[0])) ||
-      createHash("sha256").update(readFileSync(file)).digest("hex") !== sha256.toLowerCase()) {
-    throw new Error("The selected role CV changed or points outside its document folder.");
-  }
+  return approvals.map(line => {
+    const match = /^Approved CV SHA-256: ([a-f0-9]{64}) \| (.+)$/.exec(line);
+    if (!match) throw new Error("Repair the approved CV index.");
+    return { sha256: match[1], folder, name: match[2] };
+  });
+}
+
+export function assertRoleCv(root: string, roleId: string, sha256: string) {
+  const all = approvedCvs(root, roleId);
+  if (!all) return;
+  const matches = all.filter(cv => cv.sha256 === sha256.toLowerCase());
+  if (matches.length !== 1) throw new Error("Verify the approved CV for the selected role before continuing.");
+  const path = localFile(root, matches[0].folder, matches[0].name);
+  if (createHash("sha256").update(readFileSync(resolve(root, path))).digest("hex") !== matches[0].sha256)
+    throw new Error("The selected role CV changed.");
+  return path;
 }

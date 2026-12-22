@@ -50,3 +50,5 @@ npm run onboarding:resume -- --source ACTUAL_CONTINUE_REFERENCE
 After each setup action, save the checkpoint and call `next` again. Continue until a real question, dependency, explicit pause or completed handoff requires yielding. Inspect an interrupted prompt's actual presentation before retrying it; an explicit request to continue permits re-presenting the pending question. Scheduled checks use ordinary `next`, keep unchanged questions quiet and never invent a user resume request.
 
 Closing the agent stops execution. Saved progress permits continuation when it runs again; it does not create a background service.
+
+For CV imports and replacements use the designatedCvs write in [role registration](../../Application%20Workflow/onboarding-workflow.md#register-role-specific-cvs). Keep the same journal and revalidate the affected profile and upload evidence after saving.

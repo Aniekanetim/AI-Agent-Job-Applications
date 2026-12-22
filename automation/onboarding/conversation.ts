@@ -1,3 +1,4 @@
+import { registerCvs, type UploadDocument } from "./documents.js";
 import { existsSync, readFileSync, mkdirSync, realpathSync, writeFileSync, renameSync, unlinkSync } from "node:fs";
 import { resolve, relative, dirname, isAbsolute } from "node:path";
 import { randomUUID } from "node:crypto";
@@ -232,7 +233,7 @@ export interface ResponseBundle {
   sourceReference: string;
   observedAt: string;
   answers: { decision: Decision; kind: "answer" | "correction" }[];
-  writes: { path: string; expectedSha256: string | null; content: string }[];
+  writes: { designatedCvs?: UploadDocument[]; path: string; expectedSha256: string | null; content: string }[];
   references: EvidenceReference[];
   reconciliation?: { previousProposalSha256: string; reviewReference: string };
 }
@@ -253,6 +254,11 @@ function validateBundle(root: string, state: OnboardingProgress, value: unknown)
     if (!w.path.endsWith(".local.md") || !b.answers.some(a => a.decision.contextPath === w.path) || typeof w.content !== "string" ||
       !w.content.trim() || paths.has(w.path) || !(w.expectedSha256 === null || /^[a-f0-9]{64}$/.test(w.expectedSha256))) throw new Error("Stage one revision-checked canonical Markdown proposal per changed file; settings use their existing utilities.");
     privatePath(root, w.path); paths.add(w.path);
+    if (w.designatedCvs !== undefined) {
+      w.content = registerCvs(root, w.path, w.content, w.designatedCvs, routing);
+      if (w.designatedCvs.some(doc => !b.answers.some(a => a.decision.contextPath === w.path && a.decision.roleId === doc.roleId)))
+        throw new Error("Bind the designation to this role's actual response.");
+    }
   }
   for (const r of b.references) {
     if (!b.answers.some(a => a.decision.contextPath === r.path) || paths.has(r.path) || !/^[a-f0-9]{64}$/.test(r.sha256)) throw new Error("Reference only the actual canonical files saved by existing setup utilities.");
