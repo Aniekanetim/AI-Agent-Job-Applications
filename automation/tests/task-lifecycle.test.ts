@@ -1,3 +1,8 @@
+import { pauseForSiteAccess } from "../sites/access-handoff.js";
+import { pauseForCaptcha } from "../browser/captcha.js";
+import { checkChallenges, startChallengeRecovery } from "../browser/challenge-recovery.js";
+import { challengeWatches } from "../browser/challenge-watch.js";
+import { boardWork } from "../workflow/dispatch.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -423,4 +428,77 @@ test("prior ticket snapshots survive repeated content after an email task is req
   assert.doesNotThrow(() => saveTaskTicket(f.root, f.task.taskId, Buffer.from("Synthetic latest reviewed draft"), restored.sha256));
   assert.doesNotThrow(() => readEvidence(f.root, firstSnapshot));
   assert.equal(loadTaskControl(f.root, f.task.taskId).data!.edits!.length, 3);
+});
+
+test("cleared CAPTCHA automatically resumes the same protected ticket without a reply", async t => {
+  const f = email(t, 2);
+  const task = { ...f.task, selectedRoleId: "qa", cvVersion: "v1", cvSha256: "a".repeat(64),
+    browserExecution: { defaultBrowser: "playwright", activeBrowser: "playwright", requiresFileUpload: false, handoffs: [] } } as ApplicationTask;
+  const original = bindTaskTicket(f.root, task, f.path);
+  const url = "https://example.invalid/jobs/123";
+  const paused = pauseForCaptcha(original, { handoffId: "step1", jobUrl: url, sessionReference: "visible",
+    sessionAccess: "visible", draftReference: "draft1", checkpointReference: f.authority.path,
+    evidenceReference: f.authority.path, accessContextPath: f.authority.path, lastCompletedStep: "Review",
+    observedAt: new Date(Date.now() - 30000).toISOString() });
+  const path = "Task Board/Blocked/" + task.taskId + ".md";
+  fs.mkdirSync(resolve(f.root, "Task Board/Blocked"), { recursive: true });
+  fs.renameSync(resolve(f.root, f.path), resolve(f.root, path));
+  const before = f.current(), sibling = structuredClone(before.vacancies[1]);
+  Object.assign(before.vacancies[0], { disposition: "blocked", taskPath: path, taskEvidence: evidenceFile(f.root, path) });
+  saveEmailRecord(f.root, before, loadInboxState(f.root).revision);
+  refreshTaskTicket(f.root, paused, original.ticket!.sha256, path);
+  const [w] = challengeWatches(f.root);
+  assert.equal(w.taskId, task.taskId);
+  assert.ok(boardWork(f.root).applications.some(item => item.path === f.tasks[1].path));
+  const clear = { ...w, observedAt: new Date().toISOString(), url, sessionVerified: true, sameVacancyVerified: true,
+    outcome: "notSubmitted" as const, observedState: "Visible verified checkbox", clearance: "checkedWidget" as const,
+    draftReference: "draft1", fieldsReviewed: true, cvChecked: true };
+  const revision = loadTaskControl(f.root, task.taskId).revision;
+  for (const invalid of [{ sessionReference: "other" }, { url: url + "4" }, { draftReference: null },
+    { fieldsReviewed: false }, { cvChecked: false }, { observedAt: "2020-01-01T00:00:00Z" }]) {
+    assert.equal((await checkChallenges(f.root, async () => ({ ...clear, ...invalid })))[0].kind, "needsInspection");
+  }
+  assert.equal((await checkChallenges(f.root, async () => ({ ...clear, clearance: "pending" })))[0].kind, "waiting");
+  assert.equal(loadTaskControl(f.root, task.taskId).revision, revision);
+  let polls = 0;
+  await new Promise<void>((resolve, reject) => {
+    const timer = setTimeout(() => { stop(); reject(new Error("Recovery timed out")); }, 90000);
+    const stop = startChallengeRecovery(f.root, async () => ++polls === 1 ? undefined :
+      { ...clear, observedAt: new Date().toISOString() }, id => {
+        stop(); clearTimeout(timer);
+        if (id !== task.taskId) reject(new Error("Wrong task resumed"));
+        else resolve();
+      }, () => { stop(); clearTimeout(timer); reject(new Error("Recovery failed")); }, 20);
+  });
+  assert.equal(polls, 2);
+  assert.deepEqual(challengeWatches(f.root), []);
+  assert.equal(f.current().vacancies[0].taskPath, "Task Board/To Do/" + task.taskId + ".md");
+  assert.deepEqual(f.current().vacancies[1], sibling);
+  const saved = loadTaskControl(f.root, task.taskId).data!.task;
+  assert.equal(saved.checkpoint, "working");
+  assert.equal(saved.captchaHandoffs![0].state, "resolved");
+  assert.equal(saved.captchaHandoffs![0].resolution!.humanCompletionReference, undefined);
+  assert.deepEqual(await checkChallenges(f.root, async () => clear), []);
+});
+
+test("pre-profile challenge resumes manual work only after observed same-site clearance", async t => {
+  const f = manual(t);
+  const site = readySite(t, f.task, undefined, f.root);
+  const ticket = bindTaskTicket(f.root, site.task, f.path).ticket!;
+  const paused = pauseForSiteAccess(f.root, site.task, { ...site.page, id: "gate", siteId: site.site.id,
+    challenge: "Security check", sessionAccess: "visible", checkpointReference: f.authority.path,
+    evidence: f.authority, detectedAt: new Date(Date.now() - 60000).toISOString() });
+  const path = "Task Board/Blocked/" + f.task.taskId + ".md";
+  fs.mkdirSync(resolve(f.root, "Task Board/Blocked"), { recursive: true });
+  fs.renameSync(resolve(f.root, f.path), resolve(f.root, path));
+  refreshTaskTicket(f.root, paused, ticket.sha256, path);
+  assert.equal((await checkChallenges(f.root, async () => { throw new Error("Session offline"); }))[0].kind, "needsInspection");
+  assert.equal((await checkChallenges(f.root, async w => ({ ...w, observedAt: new Date().toISOString(),
+    url: site.page.url, clearance: "verifiedDestination", observedState: "Vacancy detail and new application form",
+    sessionVerified: true, sameVacancyVerified: true, outcome: "notSubmitted" })))[0].kind, "moved");
+  const saved = loadTaskControl(f.root, f.task.taskId).data!;
+  assert.equal(saved.path, f.path);
+  assert.equal(saved.task.accessHandoffs![0].state, "resolved");
+  assert.equal(saved.task.siteExecution!.access, undefined);
+  assert.equal(saved.task.selectedRoleId, undefined);
 });

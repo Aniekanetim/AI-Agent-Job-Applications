@@ -25,6 +25,7 @@ export interface CaptchaHandoff {
     observedAt: string;
     sessionReference: string;
     humanCompletionReference?: string;
+    clearanceObservation?: string;
     recovery?: "sameSession" | "restoredDraft";
     recoveryEvidenceReference?: string;
   };
@@ -117,7 +118,7 @@ interface ResolutionBase {
   observedAt: string; evidenceReference: string; submissionEvidenceReference: string;
 }
 export type CaptchaResolution = ResolutionBase & ({
-  outcome: "notSubmitted"; humanCompletionReference: string; challengeCleared: boolean;
+  outcome: "notSubmitted"; humanCompletionReference?: string; clearanceObservation?: string; challengeCleared: boolean;
   sessionVisible: boolean; fieldsReviewed: boolean; cvChecked: boolean;
   recovery: "sameSession" | "restoredDraft"; draftReference: string | null; recoveryEvidenceReference?: string;
 } | { outcome: "confirmed"; confirmation: { reference: string; observedAt: string } });
@@ -135,7 +136,7 @@ export function resolveCaptcha(task: ApplicationTask, checks: CaptchaResolution)
     throw new Error("Verify this exact task, vacancy, browser session and current submission outcome before resolving CAPTCHA.");
   }
   if (checks.outcome === "notSubmitted") {
-    if (!text(checks.humanCompletionReference) || !checks.challengeCleared || !checks.sessionVisible ||
+    if ((!text(checks.humanCompletionReference) && checks.clearanceObservation !== checks.evidenceReference) || !checks.challengeCleared || !checks.sessionVisible ||
       !checks.fieldsReviewed || !checks.cvChecked ||
       checks.recovery === "sameSession" && (checks.sessionReference !== pending.sessionReference || checks.draftReference !== pending.draftReference) ||
       checks.recovery === "restoredDraft" && !text(checks.recoveryEvidenceReference) ||
@@ -152,7 +153,7 @@ export function resolveCaptcha(task: ApplicationTask, checks: CaptchaResolution)
   handoff.resolution = { outcome: checks.outcome, evidenceReference: checks.evidenceReference,
     submissionEvidenceReference: checks.submissionEvidenceReference, observedAt: checks.observedAt,
     sessionReference: checks.sessionReference,
-    ...(checks.outcome === "notSubmitted" ? { humanCompletionReference: checks.humanCompletionReference,
+    ...(checks.outcome === "notSubmitted" ? { humanCompletionReference: checks.humanCompletionReference, clearanceObservation: checks.clearanceObservation,
       recovery: checks.recovery, recoveryEvidenceReference: checks.recoveryEvidenceReference } : {}) };
   next.blocker!.resolvedAt = checks.observedAt; next.blocker!.resolutionEvidence = checks.evidenceReference;
   // Re-review after a human handoff, even if the task was prepared before the challenge.

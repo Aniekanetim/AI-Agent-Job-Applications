@@ -8,7 +8,7 @@ export interface AccessHandoff extends SitePage {
   detectedAt: string; evidence: SiteEvidence; checkpointReference: string;
   sessionAccess: "visible" | "headless" | "unavailable";
   state: "awaitingHuman" | "resolved";
-  reportedReference?: string; resolution?: { observedAt: string; evidence: SiteEvidence; humanReference: string; recoveredSession?: { sessionReference: string; evidence: SiteEvidence } };
+  reportedReference?: string; resolution?: { observedAt: string; evidence: SiteEvidence; humanReference?: string; clearanceObservation?: string; recoveredSession?: { sessionReference: string; evidence: SiteEvidence } };
 }
 /** Early website access only. Form/CV challenges still use the stricter CAPTCHA handoff. */
 export function pauseForSiteAccess(root: string, task: ApplicationTask, input: Omit<AccessHandoff, "taskId" | "state">): ApplicationTask {
@@ -33,19 +33,19 @@ export function reportSiteAccess(task: ApplicationTask, id: string, reference: s
 }
 export function resolveSiteAccess(root: string, task: ApplicationTask, input: SitePage & {
   id: string; siteId: string; taskId: string; observedAt: string; evidence: SiteEvidence;
-  humanReference: string; challengeCleared: boolean; sameVacancyVerified: boolean; sessionVerified: boolean;
+  humanReference?: string; clearanceObservation?: string; challengeCleared: boolean; sameVacancyVerified: boolean; sessionVerified: boolean;
   outcome: "notSubmitted" | "unknown";
   recovery?: { fromSessionReference: string; evidence: SiteEvidence };
 }): ApplicationTask {
   const h = task.accessHandoffs?.find(h => h.id === input.id && h.state === "awaitingHuman"), site = loadSites(root).state.sites.find(s => s.id === h?.siteId);
   if (!h || !site || !task.siteExecution || task.siteExecution.taskId !== task.taskId || task.siteExecution.siteId !== h.siteId || task.siteExecution.url !== h.url || task.siteExecution.sessionReference !== h.sessionReference || task.siteExecution.browser !== h.browser || task.browserExecution?.activeBrowser !== h.browser || !task.blocker || task.blocker.kind !== "siteAccess" || task.checkpoint !== "working" || task.selectedRoleId || task.cvSha256 || task.cvVersion ||
     input.taskId !== task.taskId || input.siteId !== h.siteId || input.browser !== h.browser || !input.sessionReference?.trim() || input.sessionReference !== h.sessionReference && (!input.recovery || input.recovery.fromSessionReference !== h.sessionReference) || input.url !== h.url || !matchesSite(site, input.url) ||
-    !input.challengeCleared || !input.sameVacancyVerified || !input.sessionVerified || input.outcome !== "notSubmitted" || !input.humanReference?.trim() ||
+    !input.challengeCleared || !input.sameVacancyVerified || !input.sessionVerified || input.outcome !== "notSubmitted" || (!input.humanReference?.trim() && input.clearanceObservation !== input.evidence.path) ||
     !Number.isFinite(Date.parse(input.observedAt)) || Date.parse(input.observedAt) < Date.parse(h.detectedAt)) throw new Error("Human readiness or new context is not clearance. Inspect the same vacancy/session and establish its unsubmitted outcome.");
   checkSiteEvidence(root, input.evidence);
   if (input.recovery) { if (input.recovery.fromSessionReference !== h.sessionReference) throw new Error("Recover the original session explicitly."); checkSiteEvidence(root, input.recovery.evidence); }
   const next = structuredClone(task), resolved = next.accessHandoffs!.find(v => v.id === input.id)!;
-  resolved.state = "resolved"; resolved.resolution = { observedAt: input.observedAt, evidence: input.evidence, humanReference: input.humanReference };
+  resolved.state = "resolved"; resolved.resolution = { observedAt: input.observedAt, evidence: input.evidence, humanReference: input.humanReference, clearanceObservation: input.clearanceObservation };
   if (input.sessionReference !== h.sessionReference) {
     resolved.resolution.recoveredSession = { sessionReference: input.sessionReference, evidence: input.recovery!.evidence };
     next.siteHistory ??= []; next.siteHistory.push(structuredClone(next.siteExecution!));

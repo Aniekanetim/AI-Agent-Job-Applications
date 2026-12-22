@@ -120,7 +120,10 @@ role/CV, browser/session and draft checkpoint; move the task to Blocked immediat
 and record the actual human request once through the configured reporting route.
 If the user is away, wait without repeated prompts or unchanged writes and continue
 independent eligible work. Retain the source alert. Human readiness is not clearance.
-After the user returns, verify actual challenge completion, current fields/CV,
+At startup, between jobs and before finishing, process challengeWatches from tasks work
+as described in the CAPTCHA handoff. Inspect only original open sessions. Use
+challenge-observe for verified clearance, reload To Do and continue the same job
+in this run without a user reply. Verify actual challenge completion, current fields/CV,
 session/vacancy and submission outcome; recover expired or headless/inaccessible
 sessions explicitly. Do not solve CAPTCHA automatically, change browsers to evade
 it or steal an active worker's browser. Recheck any known challenge immediately

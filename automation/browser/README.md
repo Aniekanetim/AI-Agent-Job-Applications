@@ -36,7 +36,7 @@ Capability absence and permission denial are different. A documented unsupported
 
 ## CAPTCHA and unattended work
 
-Follow [human CAPTCHA handoff](captcha-handoff.md). Preserve the same application, move its task to Blocked and report the actual human step once. An absent user does not stall the check-in: independent work can continue and the source email stays retained. Resume after verified human completion and same-vacancy/session/form checks, recovering an expired draft or inaccessible/headless browser when necessary. A CAPTCHA is not a reason to switch Playwright to in-app automation or bypass site controls.
+Follow [human CAPTCHA handoff](captcha-handoff.md). Preserve the same application, move its task to Blocked and report the actual human step once. An absent user does not stall the check-in: independent work can continue and the source email stays retained. Automatically resume after verified browser clearance and same-vacancy/session/form checks without waiting for a reply, recovering an expired draft or inaccessible/headless browser when necessary. A CAPTCHA is not a reason to switch Playwright to in-app automation or bypass site controls.
 
 The [checkpoint helpers](captcha.ts) preserve task/role/CV identity, request references and handoff history. [Read-only hCaptcha inspection](captcha-inspection.ts) reports the observed checkbox state and gates known-challenge submission. The agent must perform the actual checks and save/move the Markdown ticket through the existing guarded paths; these helpers do not operate a background notification service, persist a browser indefinitely or implement every website adapter.
 

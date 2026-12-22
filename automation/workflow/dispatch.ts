@@ -1,3 +1,4 @@
+import { challengeWatches } from "../browser/challenge-watch.js";
 import { applicationIntakeFolders, listApplicationIntake, listContentTickets } from "./intake.js";
 import type { IntakeFolder } from "./board.js";
 import { readBoardConfig } from "../publishing/board-config.js";
@@ -37,7 +38,13 @@ export function boardWork(root: string) {
       return [];
     }
   }).sort((a, b) => a.path.localeCompare(b.path));
+  let watches;
+  try {
+    const pending = challengeWatches(root);
+    if (pending.length) watches = { challengeWatches: pending };
+  } catch { watches = { challengeWatchIssue: "Inspect the private challenge index. Continue independent work." }; }
   const application = {
+    ...watches,
     applications, applicationIssues,
     ...(applicationIssues.length ? { applicationIssue: "Reconcile the application intake folders." } : {}),
   };
