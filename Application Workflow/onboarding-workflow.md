@@ -71,6 +71,18 @@ Extract identity, contact details, employment dates and responsibilities, educat
 
 Create one independent profile per user-selected role. A CV mentioning support work does not automatically enable a support profile. If one supplied CV should serve several selected roles, record that explicit choice in each document index; do not invent separate tailored CVs. Ask which document belongs to which role when the mapping is unclear. Preserve the existing folder layout and create the same blank-template/private-counterpart structure for any new role. There is no Shared candidate folder.
 
+### Register role-specific CVs
+
+For first import and every replacement, attach designatedCvs to the Documents/README.local.md write in the focused response journal. Include the complete current set of inspected UploadDocument objects from automation/onboarding/documents.ts. Use repository-relative paths with forward slashes for each role's original and upload file. Preserve ordinary history in the proposed content. The journal verifies the bytes and renders approval lines automatically during save and recovery. Do not hand-edit these lines or include a superseded version. The resulting format is
+
+```text
+Approved CV SHA-256: <lowercase SHA-256> | <exact filename in this Documents folder>
+```
+
+Use a verified local copy of the actual bytes. Keep historical files and their ordinary index entries, removing only superseded approval lines. Never mark every historical file approved. If a CV lives in secure external storage, obtain the candidate’s authorization before creating a local copy. Keep existing secure storage intact.
+
+Before enabling a second role, verify these lines for every selected profile. Existing single-role indexes without approval lines keep their earlier checks. On upload and submission the site guard checks the task hash against the enabled role’s approved local bytes. The agent must separately inspect the portal selection. If an older index needs updating, use the already designated CV and verify its hash before continuing. Ask only when the designation itself is genuinely ambiguous.
+
 ### Prepare a usable upload version
 
 Keep the original immutable. Check the selected boards' observed accepted formats and size limits; unknown portal constraints remain unknown. If TXT or another source needs a PDF/DOCX rendition, use available document tools within the user's factual-tailoring instructions, inspect its contents/layout, and record the derived file, source hash, version, size and designation in the existing private Documents index. Ask for a suitable version only when the tools or source cannot support this. A filename extension is not a conversion. [documents.ts](../automation/onboarding/documents.ts) checks file/hash/format metadata; it neither generates nor visually approves a CV.

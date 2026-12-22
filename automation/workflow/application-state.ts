@@ -27,6 +27,7 @@ export interface Blocker {
 export interface ApplicationTask {
   taskId: string;
   originalIntake: IntakeFolder;
+  roleReview?: import("./role-review.js").RoleReview;
   selectedRoleId?: string;
   cvVersion?: string;
   cvSha256?: string;

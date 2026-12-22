@@ -71,3 +71,5 @@ The staged structure and visible progress adapt [W3C multi-page form guidance](h
 ## Settings focus
 
 Follow [the interactive settings procedure](../settings/README.md) for **Open settings**. Present its native choices or numbered chat menu, keeping one interactive focus. The menu does not replace onboarding's pending question or pause state. A menu save uses the same response bundles and can record clear additional answers; closing it preserves the earlier onboarding checkpoint. Use ordinary settings navigation for its clarification/current-value display rather than opening a second onboarding interview.
+
+For CV imports and replacements use the designatedCvs write in [role registration](../../Application%20Workflow/onboarding-workflow.md#register-role-specific-cvs). Keep the same journal and revalidate the affected profile and upload evidence after saving.

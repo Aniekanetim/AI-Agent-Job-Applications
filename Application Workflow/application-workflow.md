@@ -48,6 +48,39 @@ For CAPTCHA, follow [human handoff](../automation/browser/captcha-handoff.md). S
 
 Use the selected role's [verification-access instructions](../automation/email/verification/README.md) for an email code, magic link or MFA challenge. The alert inbox may be unrelated. Save the checkpoint before a human handoff, verify actual sign-in success and resume the same task. Do not publish codes or signed links. Verify the designated upload version against the observed file-type/size rules and preview; preserve its original and exact version/hash.
 
+### Resolve the role and recover a mismatched CV
+
+For every active email or manual vacancy, inspect the full responsibilities and qualifications. Ignore title-only matches, incidental tool mentions and duplicate wording. Compare each distinct primary duty with the enabled routing signals. The agent interprets meaning and records the evidence. Check saved qualifications and preferences separately. A role match alone never establishes eligibility.
+
+For multiple enabled roles, save a private JSON observation containing the exact taskId and responsibilities text. Run `npm run tasks -- reconcile-cv --file .local/proposal.json` on the bound active ticket. Use this proposal shape with actual values.
+
+```json
+{
+  "taskId": "<active task>",
+  "roleReview": {
+    "listing": { "path": ".local/<observation>.json", "sha256": "<digest>" },
+    "duties": [
+      { "quote": "<verbatim primary duty>", "roleId": "<enabled ID>", "signal": "<matching saved signal>" }
+    ]
+  }
+}
+```
+
+Each duty counts once. Use one full comma- or semicolon-separated signal from the routing row. For a tie, supply roleReview.tieBreak with roleId and the exact applicable saved rule from column five. Never invent a ranking. An explicit candidate-authored To Do instruction can use roleReview.manualRole with the matching ticket line `Selected role: ID`. Verify its provenance. Preserve the original intake. Keep this review on the task through retries and site changes.
+
+Supply top-level attachmentHash only for an independently verified current portal copy, using its corresponding approved digest. Omit it for an unknown or stale prefill. The command updates the private checkpoint and returns the role, path, hash and replaceAttachment decision. Reload the task. If changed, refresh the selected context and protected ticket, recheck preferences and rebuild affected answers from that role. If replacement is required, select a verified matching portal copy or upload through the guarded browser workflow. Reinspect the same draft, record the actual attachment, rerun reconciliation and prepare again. Never treat a checkpoint as a browser action. When several approved versions fit, use the recorded designation and portal requirements to bind the correct one before retrying. Recover pending actions, challenges and uncertain submissions first.
+
+### Verify employment and the selected document
+
+The agent owns the review step. A portal review screen, stale prefill or matching filename alone is no reason to pause for candidate approval.
+
+1. Select the enabled profile by the vacancy’s primary duties and the candidate’s routing instructions before choosing a document. For example, use a testing CV for test ownership and a support CV for incident resolution when those are the configured roles. Never borrow an attachment or employment entry from a different role because it is recent or preselected. Open the selected role’s private document index. Verify the designated CV bytes against its recorded hash and inspect the employment entries. If the task references an older version, preserve its history and reconcile the current version before proceeding. Honor explicit candidate corrections. Resolve genuine conflicts between candidate sources before using disputed facts.
+2. Compare the application’s employers, titles, dates and duties with that evidence. Correct stale application fields, add missing relevant roles and remove clear duplicates within the draft. Preserve concurrent employment and unrelated entries. Leave public profiles and account-wide history unchanged. If the portal offers only a global edit, look for an application-only route.
+3. Verify the selected attachment. Reuse a LinkedIn or other portal copy when the preview or downloaded bytes establish that it matches an approved version for this role. If multiple versions share a name and the selected copy cannot be verified, use the guarded upload procedure for the verified document and confirm its selection. Check format and size first. Preserve the same vacancy and session.
+4. Return to review and check what persisted, including contact details, letter, screening answers and document selection. Record the evidence and corrections privately. When aligned, continue directly to section 5 in this run. A final review screen is still a draft.
+
+If a mandatory fact remains unknown after checking the CV, private context and reusable answers, block only the affected task with the exact missing field. A missing CV mention does not establish a negative answer. Preserve access, challenge and uncertain-submission safeguards. Resume a prior submission attempt by checking its outcome before editing or submitting again.
+
 ## 5. Inspect, submit and verify
 
 Use markSubmissionAttempted(task, root, currentPage) with the current site binding, actual access report and just-inspected browser page. The helper refuses missing or changed site evidence and pending access handoffs in addition to the existing role/CV and uncertainty guards. Persist the returned state before acting. Legacy confirmed records stay historical; active legacy tasks prepare context before their next sensitive action.

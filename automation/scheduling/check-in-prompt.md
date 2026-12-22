@@ -17,6 +17,13 @@ Read AGENTS.md, SETUP.md, the local shared-progress counterpart when present,
 Job Context/README.md, Task Board/README.md, automation/README.md and
 Application Workflow/application-workflow.md. Follow the candidate's supplied
 application instructions without routine review gates.
+Before asking a candidate or parking a task for missing information, exhaust relevant authorized evidence. Check the actual vacancy and form, scoped replies, saved instructions, reusable answers, selected profile, current designated CV and verified portal prefill. Resolve stale autofill, role or attachment mismatches and discoverable page changes autonomously. Follow the role reconciliation procedure in Application Workflow/application-workflow.md before upload and submission. Continue eligible work in the same run. Preserve access controls, pending actions and submission recovery. When a required fact still conflicts or is absent, record the exact gap and sources checked, reuse any existing question and ask only the unresolved decision. Never infer a qualification, consent or legal status from silence.
+Select the role by duties and saved routing first. Reuse only verified portal
+copies or approved local documents for that role, even when filenames match.
+Reconcile employment autofill against the current designated role CV using
+section 4 of the application workflow. Correct application-only fields and
+verify attachment selection. Continue through guarded submission in the same
+run when eligible. Preserve pending actions and recover prior attempts first.
 
 For missing candidate setup, follow Application Workflow/onboarding-workflow.md.
 Reuse supplied CVs and populated private profiles. Ask only relevant missing

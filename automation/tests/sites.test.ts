@@ -108,6 +108,17 @@ test("anonymous context creates no credentials and remains unusable until actual
   assert.throws(() => assertSiteAction(root, bound, page, "upload"));
   assert.equal(loadSites(root).state.sites[0].id, result.site.id);
 });
+test("upload and submit reject a CV approved only for another role", t => {
+  const f = readySite(t, { ...task(), selectedRoleId: "qa", cvVersion: "CV.pdf", cvSha256: "b".repeat(64), checkpoint: "prepared" });
+  const base = resolve(f.root, "Job Context/Candidate");
+  mkdirSync(resolve(base, "Role Profiles/QA/Documents"), { recursive: true });
+  writeFileSync(resolve(base, "role-routing.local.md"), "| qa | Role Profiles/QA | Yes |\n| support | Role Profiles/Support | Yes |");
+  writeFileSync(resolve(base, "Role Profiles/QA/Documents/README.local.md"), "Approved CV SHA-256: " + "a".repeat(64) + " | CV.pdf");
+  assert.throws(() => assertSiteAction(f.root, f.task, f.page, "upload"), /approved CV/);
+  assert.throws(() => markSubmissionAttempted(f.task, f.root, f.page), /approved CV/);
+  assert.equal(f.task.checkpoint, "prepared");
+});
+
 test("sensitive operations reject wrong site/session, missing or changed evidence and changed access instructions", t => {
   const f = readySite(t, { ...task(), selectedRoleId: "qa", cvVersion: "v1", cvSha256: "a".repeat(64), checkpoint: "prepared" });
   assert.equal(markSubmissionAttempted(f.task, f.root, f.page).checkpoint, "submissionAttempted");
