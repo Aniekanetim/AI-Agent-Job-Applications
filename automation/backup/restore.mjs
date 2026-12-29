@@ -6,15 +6,19 @@ import { digest, validate } from './image.mjs';
 const run = (dir, args, input) => execFileSync('git', ['-C',dir,'-c','core.hooksPath='+ (process.platform==='win32'?'NUL':'/dev/null'),...args],
   {input,stdio:['pipe','pipe','pipe'], windowsHide:true,encoding:'utf8',maxBuffer:32*1024*1024});
 
-function prepareGit(dir, files) {
+function prepareGit(dir, files, root) {
   run(dir,['init','--quiet','-b','main']);
   const names = files.filter(f=>f.source).map(f=>f.name);
-  // Only stage the manifest's public source. No backup repository is set as origin.
-  run(dir,['--literal-pathspecs','add','-f','--pathspec-from-file=-','--pathspec-file-nul'],names.join('\0')+'\0');
+  // Preserve the trusted checkout's history. Never stage the private tree or
+  // use the backup remote as the application's upstream.
+  const head = run(root,['rev-parse','HEAD']).trim();
+  if (run(root,['status','--porcelain','--untracked-files=no'])) throw Error('Use a clean trusted checkout for recovery.');
+  run(dir,['fetch','--quiet','--no-tags','--',root,head]);
+  run(dir,['reset','--quiet','--mixed',head]);
+  if (run(dir,['status','--porcelain','--untracked-files=no'])) throw Error('Recovered source differs from trusted Git history.');
   const indexed = run(dir,['ls-files','-z']).split('\0').filter(Boolean);
   const expected = new Set(names);
   if (indexed.length !== names.length || indexed.some(n=>!expected.has(n))) throw Error('Unexpected Git staging contents.');
-  run(dir,['-c','user.name=Workspace Recovery','-c','user.email=recovery@localhost','commit','--no-gpg-sign','-qm','Recovered application source']);
   const privateNames = files.filter(f=>!f.source).map(f=>f.name).concat('.local/recovery-required.json','.local/backup/config.json');
   const ignored = new Set(run(dir,['check-ignore','--no-index','-z','--stdin'],privateNames.join('\0')+'\0').split('\0'));
   if (privateNames.some(n=>!ignored.has(n))) throw Error('Restore refused. Private files would be visible to Git.');
@@ -45,7 +49,7 @@ export function restore(root, image, destination, origin = null) {
     const state = {revision:manifest.revision, snapshot:digest(JSON.stringify(manifest)), origin,
       trusted, restoredAt:new Date().toISOString()};
     fs.writeFileSync(path.join(stage,'.local/recovery-required.json'),JSON.stringify(state),{flag:'wx',mode:0o600});
-    if (trusted) prepareGit(stage,manifest.entries);
+    if (trusted) prepareGit(stage,manifest.entries,root);
     else throw Error('Use a trusted checkout matching the backed-up source revision '+manifest.revision+' before restoring. No code executed.');
     if (fs.existsSync(target)) throw Error('Destination appeared during recovery.');
     fs.renameSync(stage,target);

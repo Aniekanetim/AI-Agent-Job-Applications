@@ -58,10 +58,14 @@ test('incremental snapshots, history, older download, pause and stale writer',t=
 
 test('portable restore preserves bytes, excludes sessions and gates live work',t=>{
   const {root,target,git,remote}=fixture(t);
+  fs.writeFileSync(path.join(root,'.local/application-limits.json'),'{"attempts":1}');
   const image=unpack(pack(capture(root)));
-  assert.equal(image.manifest.entries.length,7);
+  assert.equal(image.manifest.entries.length,8);
   restore(root,image,target);
   assert.equal(git('-C',target,'status','--porcelain'),'');
+  assert.equal(git('-C',target,'rev-parse','HEAD'),git('-C',root,'rev-parse','HEAD'));
+  assert.equal(git('-C',target,'remote'),'');
+  assert.equal(fs.readFileSync(path.join(target,'.local/application-limits.json'),'utf8'),'{"attempts":1}');
   assert.ok(fs.existsSync(path.join(target,'.local/recovery-required.json')));
   assert.deepEqual(fs.readFileSync(path.join(target,'Job Context/Candidate/Role Profiles/QA/Documents/cv.pdf')),Buffer.from([0,255,2]));
   assert.throws(()=>connect(target,'example/private',remote),/recovery/);
@@ -78,8 +82,10 @@ test('reject corrupt, unsafe, untrusted and busy snapshots',t=>{
   assert.throws(()=>validate(image),/Unsafe/);
   entry.name=original;
   put('AGENTS.md','other source');
+  assert.throws(()=>capture(root),/tracked source/);
   assert.throws(()=>restore(root,image,target),/trusted/);
   assert.ok(!fs.existsSync(target));
+  put('AGENTS.md');
   image.blobs.set(entry.sha256,Buffer.from('bad'));
   assert.throws(()=>validate(image),/checksum/);
   put('Job Context/profile.local.md','password=example-value');

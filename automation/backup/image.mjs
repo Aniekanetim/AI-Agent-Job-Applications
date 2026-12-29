@@ -7,7 +7,7 @@ import { gzipSync, gunzipSync } from 'node:zlib';
 export const digest = bytes => createHash('sha256').update(bytes).digest('hex');
 const maxFile = 80 * 1024 * 1024, maxImage = 256 * 1024 * 1024;
 const roots = ['Job Context', 'Site Architecture Context', 'Content Creation Context', 'Task Board', 'Application Workflow', 'Content Creation Workflow', 'automation'];
-const stores = new Set(('agentmail-connection agentmail-intake attention-capability attention-health attention-preferences attention-session attention-state browser-in-app-scheduled browser-in-app browser-playwright-scheduled browser-preferences browser-readiness challenge-watches email-capabilities-scheduled email-capabilities email-connection email-host-connections email-onboarding email-provider-catalog inbox-state onboarding-pending-response onboarding-state operation-preferences settings-menu site-registry').split(' ').map(n => n + '.json'));
+const stores = new Set(('agentmail-connection agentmail-intake application-limits attention-capability attention-health attention-preferences attention-session attention-state browser-in-app-scheduled browser-in-app browser-playwright-scheduled browser-preferences browser-readiness challenge-watches email-capabilities-scheduled email-capabilities email-connection email-host-connections email-onboarding email-provider-catalog inbox-state onboarding-pending-response onboarding-state operation-preferences settings-menu site-registry').split(' ').map(n => n + '.json'));
 const records = new Set(['alerts','applications','task-controls','task-edits','publishing','attention-responses','challenge-observations','challenge-reports']);
 const unsafe = /^(?:\.git|\.auth|\.env(?:\..*)?|node_modules|\.ssh|\.playwright.*|credentials?|cookies?|storage[-_]?state.*|.*\.pem|.*\.key|.*\.pfx|.*\.har)$/i;
 const secret = /-----BEGIN (?:\w+ )?PRIVATE KEY-----|(?:gh[pousr]_|github_pat_|sk_live_|am_live_)[A-Za-z0-9_-]{16,}|https?:\/\/[^\s/@"']+:[^\s/@"']+@|(?:^|[\s"'{,])(?:authorization|password|access[_-]?token|refresh[_-]?token|api[_-]?key|client[_-]?secret|cookie)["']?\s*[:=]\s*["']?(?:Bearer\s+)?[^\s"'<>{},]{6,}|[?&](?:access_token|api_key|x-amz-signature|x-goog-signature)=[^&\s]{6,}/i;
@@ -50,6 +50,7 @@ function git(root, ...args) {
 export function capture(root) {
   const source = new Set(git(root, 'ls-files', '-z').split('\0').filter(Boolean));
   const head = git(root, 'rev-parse', 'HEAD').trim();
+  if (git(root,'status','--porcelain','--untracked-files=no')) throw Error('Commit or restore tracked source changes before backup so a trusted checkout can reproduce the image.');
   const blobs = new Map(), entries = [], seen = new Set();
   let total = 0;
   function add(name, referenced = false) {
