@@ -1,5 +1,7 @@
 # Set up a working copy
 
+On a fresh workspace offer **Start fresh** or **Restore from private GitHub or a downloaded image** before collecting onboarding answers. Reuse an explicit choice. Existing users can open Settings → Backup & Recovery. Follow [Backup & Recovery](automation/backup/README.md) for optional continuous unencrypted backups, reader access disclosure and automatic restoration into a new folder.
+
 Primary boards are onboarding preferences, not a platform allowlist. Later assigned websites follow [automatic preparation](automation/sites/README.md) without restarting setup. Existing installations register missing context from actual observations while preserving tasks, sessions, documents and prior outcomes. Check access/mapping independently of folder creation.
 
 The repository is a reusable package. It starts with no connected inbox, enabled candidate profile, complete executable application flow, live ticket or schedule. A limited public form/CAPTCHA observation is included as a site-knowledge example. An AI agent with file and browser access performs the work; email mode also needs authorized inbox access. Installing Node dependencies alone does not start an agent.

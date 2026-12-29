@@ -1,3 +1,4 @@
+import { requireRecoveredWorkspace } from "../workflow/recovery.js";
 import { randomUUID } from "node:crypto";
 import { emailCapabilityIssues, loadEmailConnection, sourceKey, type EmailConnection, type EmailCapabilityReport } from "./connection.js";
 import { readPrivateJson } from "../workflow/private-json.js";
@@ -100,6 +101,7 @@ function finish(options: CleanupOptions, owner: Ownership, expected: string, res
 }
 /** Own this alert's work and controls across verification, external action and persistence. */
 export async function cleanupCompletedAlert(options: CleanupOptions & { transport: EmailTransport }) {
+  requireRecoveredWorkspace(options.root);
   const { root, identity, transport } = options;
   if (sourceKey(transport.source) !== sourceKey(identity.source)) throw new Error("Cleanup must stay on the selected message/account.");
   let owner: Ownership;
@@ -129,6 +131,7 @@ export async function cleanupCompletedAlert(options: CleanupOptions & { transpor
 
 /** Native claims survive CLI exits. All mutation commands use the protected store. */
 export async function prepareNativeCleanup(options: CleanupOptions & { ownerId: string }) {
+  requireRecoveredWorkspace(options.root);
   const owner = acquireOwnership(options.root, alertOwnershipKey(options.identity), { kind: "native", ownerId: options.ownerId });
   try {
     const prepared = await prepare(options, owner, { ownerId: owner.ownerId, token: owner.token });
@@ -154,6 +157,7 @@ function native(options: CleanupOptions & { ownerId: string; token: string }) {
   return { owner, record, digest: digest(JSON.stringify(record)) };
 }
 export async function resumeNativeCleanup(options: CleanupOptions & { ownerId: string; token: string }) {
+  requireRecoveredWorkspace(options.root);
   const owner = resumeNativeOwnership(options.root, alertOwnershipKey(options.identity), options.token, options.ownerId);
   const old = current(options.root, options.identity);
   if (terminalCleanup(old)) { owner.release(); return { state: "complete" as const, receipt: old.cleanupReceipt! }; }
@@ -171,6 +175,7 @@ function observation(options: CleanupOptions, attempt: NonNullable<EmailRecord["
   if (value.toolEvidence.path === ref.path) throw new Error("Retain the underlying tool result separately from its normalized observation."); return value;
 }
 export function authorizeNativeCleanup(options: CleanupOptions & { ownerId: string; token: string }) {
+  requireRecoveredWorkspace(options.root);
   const work = native(options);
   if (work.record.cleanupAttempt!.phase !== "prepared") throw new Error("Inspect this attempt's outcome before another native mutation.");
   const invoked = invoke(options, work.owner, work.digest), a = invoked.record.cleanupAttempt!;

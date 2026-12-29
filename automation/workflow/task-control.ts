@@ -1,3 +1,4 @@
+import { requireRecoveredWorkspace } from "../workflow/recovery.js";
 import { resolveObservedChallenge, syncChallengeWatch } from "../browser/challenge-watch.js";
 import fs from "node:fs";
 import { basename, dirname, relative, resolve, isAbsolute } from "node:path";
@@ -356,6 +357,7 @@ export function recoverTaskTransition(root: string, id: string) {
 }
 /** Claim across native browser invocations. Tools are called by the agent, never by this module. */
 export function authorizeTaskAction(root: string, task: ApplicationTask, kind: SiteAction, ownerId: string, page: SitePage) {
+  requireRecoveredWorkspace(root);
   if (!ownerId?.trim()) throw new Error("Use the actual stable worker identity.");
   const owner = acquireOwnership(root, taskOwnershipKey(task.taskId), { kind: "native", ownerId });
   try {
@@ -369,6 +371,7 @@ export function authorizeTaskAction(root: string, task: ApplicationTask, kind: S
   } catch (error) { owner.release(); throw error; }
 }
 export function assertAuthorizedTaskAction(root: string, id: string, token: string) {
+  requireRecoveredWorkspace(root);
   const found = loadTaskControl(root, id), data = found.data, a = data?.action;
   if (!data || !a || a.token !== token || data.request || data.transition || a.uncertain || a.invoked || !["Email Alerts", "To Do"].includes(ticketFolder(data.path))) throw new Error("Stop or reconcile this browser action before any further invocation.");
   resumeNativeOwnership(root, taskOwnershipKey(id), token, a.ownerId).assertOwned(); readEvidence(root, data.ticket);

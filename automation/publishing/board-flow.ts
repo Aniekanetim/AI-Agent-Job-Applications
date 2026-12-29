@@ -1,3 +1,4 @@
+import { requireRecoveredWorkspace } from "../workflow/recovery.js";
 import fs from "node:fs";
 import { resolve } from "node:path";
 import { digest, evidenceFile, readEvidence, type FileEvidence } from "../email/evidence.js";
@@ -176,6 +177,7 @@ export function chooseContentTool(root: string, preferred: string, tools: ToolCh
 
 /** Agent-owned tools use the same durable click boundary as the bundled browser. */
 export function authorizeContentTool(root: string, input: { id: string; tool: string; scheduleReference?: string; evidence: FileEvidence }, now = clock()) {
+  requireRecoveredWorkspace(root);
   const request = { kind: "board" as const, postId: input.id, scheduleReference: input.scheduleReference };
   const worker = acquireOwnership(root, publishingWorker);
   try {

@@ -1,5 +1,7 @@
 # AI Agent Job Applications
 
+On a fresh workspace offer **Start fresh** or **Restore from private GitHub or a downloaded image** before collecting onboarding answers. Reuse an explicit choice. Existing users can open Settings → Backup & Recovery. Follow [Backup & Recovery](automation/backup/README.md) for optional continuous unencrypted backups, reader access disclosure and automatic restoration into a new folder.
+
 A portable, autonomous job-application workflow. Job-alert emails and manual tickets supply work. Self-contained candidate role profiles supply the facts and instructions. The agent reuses learned website navigation, discovers unfamiliar steps, submits applications and records confirmed outcomes.
 
 An assigned job on an unfamiliar board or employer site triggers [automatic website preparation](automation/sites/README.md). The agent creates missing private access/context records, learns the needed journey and continues. Encountered sites stay separate from primary onboarding choices. A genuine access challenge stays Blocked until resolved; a folder does not establish access. Edit later access through **Open settings → Job boards and email → Encountered websites and employer access**.

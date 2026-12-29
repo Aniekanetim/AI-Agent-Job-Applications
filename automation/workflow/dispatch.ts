@@ -1,3 +1,4 @@
+import { requireRecoveredWorkspace } from "../workflow/recovery.js";
 import { challengeWatches } from "../browser/challenge-watch.js";
 import { applicationIntakeFolders, listApplicationIntake, listContentTickets } from "./intake.js";
 import type { IntakeFolder } from "./board.js";
@@ -30,6 +31,7 @@ function contentGuidance(ticket: ContentTicket, post: Post | null) {
 
 /** Lists active work and reports read-only recovery guidance. */
 export function boardWork(root: string) {
+  requireRecoveredWorkspace(root);
   const applicationIssues: { folder: IntakeFolder; reasonCode: "intakeUnavailable"; message: string }[] = [];
   const applications = applicationIntakeFolders.flatMap(folder => {
     try { return listApplicationIntake(root, folder).map(ticket => ({ ...ticket, kind: "application" as const })); }

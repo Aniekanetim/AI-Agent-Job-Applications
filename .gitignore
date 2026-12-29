@@ -38,3 +38,6 @@ mental_model/
 # Browser CLI workspace metadata can contain private URLs and session artifacts.
 .playwright/
 .playwright-cli/
+
+# Portable private workspace images
+*.job-backup.gz
