@@ -1,5 +1,7 @@
 # Automation components
 
+On a fresh workspace offer **Start fresh** or **Restore from private GitHub or a downloaded image** before collecting onboarding answers. Reuse an explicit choice. Existing users can open Settings → Backup & Recovery. Follow [Backup & Recovery](../automation/backup/README.md) for optional continuous unencrypted backups, reader access disclosure and automatic restoration into a new folder.
+
 [Blocked-task attention](attention/README.md) adds a grouped reminder preview, ten-row browsing and one selected human action at a time. Automatic notifications default off, use their own opt-in verified native timer and never execute applications or scan inactive tasks. Use `npm run attention -- help` for agent-managed controls; all runtime records remain private.
 
 [Website preparation](sites/README.md) identifies encountered boards and employer tenants, creates missing private context, binds task/browser evidence and handles early access challenges. Its registry is separate from primary onboarding choices and protected email progress. Use `npm run sites -- help` for agent commands; native browser tools follow the same documented contract.

@@ -95,7 +95,8 @@ export function currentSetting(root: string, setting: Setting, roleId: string | 
   if (path.endsWith(".md")) return value("saved", bytes.toString("utf8"), sha);
   const raw = JSON.parse(bytes.toString("utf8")) as Record<string, any>;
   let selected: unknown;
-  if (setting.id === "boards") selected = loadProgress(root).state.boards.map(b => `${b.name}: ${b.url}${b.deferred ? " (deferred)" : ""}`).join(", ") || null;
+  if (setting.id === "workspace-backup") selected = raw.repo ? String(raw.repo) + (raw.enabled ? " (enabled)" : " (paused)") : "Disconnected";
+  else if (setting.id === "boards") selected = loadProgress(root).state.boards.map(b => `${b.name}: ${b.url}${b.deferred ? " (deferred)" : ""}`).join(", ") || null;
   else if (setting.id === "intake") {
     const scope = loadProgress(root).state.scope;
     selected = scope ? { profileSetup: "Candidate profile setup only", manualApplications: "Manual To Do tasks", emailApplications: "Email job alerts", bothApplications: "Email alerts and manual To Do tasks" }[scope] : null;

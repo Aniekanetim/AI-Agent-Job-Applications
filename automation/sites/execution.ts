@@ -1,3 +1,4 @@
+import { requireRecoveredWorkspace } from "../workflow/recovery.js";
 import { readFileSync } from "node:fs";
 import type { ApplicationTask } from "../workflow/application-state.js";
 import { assertReviewedCv } from "../workflow/role-review.js";
@@ -57,6 +58,7 @@ export function recordSiteAccess(root: string, task: ApplicationTask, evidence: 
 }
 /** Call with the just-inspected actual browser page immediately before each sensitive action. */
 export function assertSiteAction(root: string, task: ApplicationTask, page: SitePage, action: SiteAction) {
+  requireRecoveredWorkspace(root);
   assertTaskActive(root, task);
   const { binding, site } = registered(root, task);
   if (!["working", "prepared"].includes(task.checkpoint) || action !== "credentials" && (!task.selectedRoleId?.trim() || !task.cvVersion?.trim() || !/^[a-f0-9]{64}$/i.test(task.cvSha256 ?? ""))) throw new Error("Preserve submission recovery; select the factual role/CV before upload or final submission.");

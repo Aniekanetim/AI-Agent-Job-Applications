@@ -65,8 +65,8 @@ export function settingsView(root: string, s = loadMenu(root).state): MenuView {
   if (s.phase === "closed") return { ...view, question: "Settings closed. Your previous work remains saved.", input: "none" };
   if (s.pendingSave) return { ...view, title: "Finish saving settings", question: "Recover the interrupted save before editing or leaving this menu.",
     options: [{ id: "recover", label: "Recover saved answer" }] };
-  if (s.phase === "root") view.options = [...areas.filter(a => a.id !== "publishing"), { id: "close", label: "Close settings" },
-    areas.find(a => a.id === "publishing")!];
+  if (s.phase === "root") view.options = [...areas.filter(a => a.id !== "publishing" && a.id !== "backup"), { id: "close", label: "Close settings" },
+    areas.find(a => a.id === "publishing")!, areas.find(a => a.id === "backup")!];
   else if (s.phase === "role") view = { ...view, title: areaLabel(s), question: "Which role profile should this change apply to?",
     options: roles(root).filter(r => r.enabled).map(r => ({ id: r.id, label: r.label })) };
   else if (s.phase === "board") view = { ...view, title: areaLabel(s), question: "Which website should this change apply to?",
@@ -152,6 +152,7 @@ function finishSave(root: string, s: MenuState) {
 export function saveSettingsReply(root: string, proposalPath: string) {
   return update(root, (s, persist) => {
     if (s.phase !== "edit") throw new Error("Select the setting to change before saving an answer.");
+    if (s.settingId === "workspace-backup") throw new Error("Use the backup command, then complete this edit.");
     if (s.settingId === "linkedin-publishing") throw new Error("Use the dedicated publishing configuration command, then complete this Settings edit.");
     const bundle = readConversationInput(root, proposalPath) as ResponseBundle;
     if (!bundle?.id || !bundle.sourceReference) throw new Error("Use the actual focused-response proposal and source.");
@@ -195,7 +196,7 @@ export function reconcileSettingsSave(root: string, proposalPath: string, review
 /** These settings are saved by their dedicated workflow, outside the focused-answer journal. */
 export function completeSetupChange(root: string, sourceReference: string) {
   return update(root, s => {
-    if (s.phase !== "edit" || s.pendingSave || !["boards", "intake", "linkedin-publishing"].includes(s.settingId ?? "") || !sourceReference.trim()) throw new Error("Complete only a selected setup change with its actual user source.");
+    if (s.phase !== "edit" || s.pendingSave || !["boards", "intake", "linkedin-publishing", "workspace-backup"].includes(s.settingId ?? "") || !sourceReference.trim()) throw new Error("Complete only a selected setup change with its actual user source.");
     const current = currentSetting(root, settingById(s.settingId!), s.roleId, s.board);
     if (current.status !== "saved" || !current.sha256) throw new Error("Save the actual scope/board choice through onboarding first.");
     s.lastSave = { settingId: s.settingId!, responseId: null, sourceReference, changed: current.fingerprint !== s.editFingerprint };

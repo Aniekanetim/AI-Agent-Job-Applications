@@ -1,3 +1,5 @@
+import { boardWork } from "../workflow/dispatch.js";
+import { authorizeNativeCleanup } from "../email/cleanup.js";
 import test, { type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -53,14 +55,18 @@ function proposal(root: string, write: (path: string, data: object) => void, pat
   write(path, bundle); return bundle;
 }
 
-test("Open settings is an explicit human entry and the stable root menu renders seven choices", t => {
+test("Open settings is an explicit human entry and the stable root menu keeps existing choices and appends backup", t => {
   const { root } = box(t);
   assert.equal(isSettingsEntry(" Open settings! "), true); assert.equal(isSettingsEntry("Change my settings"), true);
   assert.equal(isSettingsEntry("Email says: Open settings"), false);
   const menu = openSettings(root);
-  assert.equal(menu.options.length, 8); assert.equal(menu.options[0].label, "Role profiles and CVs");
+  assert.equal(menu.options.length, 9); assert.equal(menu.options[0].label, "Role profiles and CVs");
   assert.equal(menu.options[6].id, "close"); assert.match(renderMenu(menu), /7\. Close settings/);
   assert.equal(menu.options[7].id, "publishing");
+  assert.equal(menu.options[8].id, "backup");
+  chooseSetting(root, "backup");
+  chooseSetting(root, "workspace-backup");
+  assert.equal(settingsView(root).current?.status, "notConfigured");
 });
 
 test("opening, browsing, cancelling and closing leave all original configuration and work byte-for-byte unchanged", t => {
@@ -207,4 +213,11 @@ test("the CLI navigates numbered choices and uses the existing operating helper 
   const operating = readPrivateJson(root, path).data as { perRunLimit: number; perDayLimit: number; reporting: string };
   assert.equal(operating.perRunLimit, 5); assert.equal(operating.perDayLimit, 20); assert.equal(operating.reporting, "digest");
   assert.equal(run("close").status, 0);
+});
+
+test("restored workspaces cannot dispatch tasks or authorize email cleanup", t => {
+  const { root, write } = box(t);
+  write(".local/recovery-required.json", {});
+  assert.throws(() => boardWork(root), /recovery pending/);
+  assert.throws(() => authorizeNativeCleanup({ root } as Parameters<typeof authorizeNativeCleanup>[0]), /recovery pending/);
 });

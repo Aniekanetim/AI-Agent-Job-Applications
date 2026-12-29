@@ -1,5 +1,7 @@
 # Agent-led onboarding
 
+On a fresh workspace offer **Start fresh** or **Restore from private GitHub or a downloaded image** before collecting onboarding answers. Reuse an explicit choice. Existing users can open Settings → Backup & Recovery. Follow [Backup & Recovery](../automation/backup/README.md) for optional continuous unencrypted backups, reader access disclosure and automatic restoration into a new folder.
+
 Onboarding is a conversation with the agent. The user provides CVs and answers; the agent creates and updates the private files under [Job Context/Candidate](../Job%20Context/Candidate/README.md). The user does not need to edit Markdown. Run this procedure on first adoption, when adding a role, or when a task needs a missing candidate answer.
 
 It needs a writable private working copy and an agent that can read the supplied documents. If only a public URL is available, establish that working copy before saving personal information. A CV-only import request stays within that scope: populate supported facts and leave unknowns explicit without starting the full questionnaire.

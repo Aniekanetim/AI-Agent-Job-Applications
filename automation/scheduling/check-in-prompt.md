@@ -4,6 +4,7 @@ Replace WORKING_ROOT with the actual private copy location when configuring a sc
 
 ~~~text
 Work in WORKING_ROOT.
+At startup run `npm run backup -- ensure` for an enabled backup. If `.local/recovery-required.json` exists, stop all intake, submissions, email mutations, publishing and scheduling. Follow automation/backup/README.md for verification only. Resume from saved checkpoints after recovery.
 Before using an assigned website, follow automation/sites/README.md: distinguish
 tracking/provider hops from boards and employer tenants, adopt/create missing private
 context, and bind the task to observed site/browser/session. Keep encountered sites

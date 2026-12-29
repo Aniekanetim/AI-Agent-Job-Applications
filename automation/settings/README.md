@@ -1,5 +1,7 @@
 # Interactive settings
 
+For Backup & Recovery present the actions from [the backup procedure](../backup/README.md). Show status before changes. Use the dedicated backup CLI, then `settings complete --source ACTUAL_REPLY_REFERENCE` for saved connection changes. Use Back for read-only operations. Keep the edit open during authentication.
+
 Under **Job preferences and application answers**, choose **Reusable answers** to view a saved value and where it applies. Prepare corrections through the [reusable answer procedure](../answers/README.md) and commit the proposal with `settings save`. Use **Application answers** for the selected role's original answer file.
 
 **Blocked-task reminders** appears within **Application limits and reporting**. It uses [attention preferences](../attention/README.md), with automatic reminders off by default and manual review available. Preserve the six root areas plus Close and all application schedule/limit/reporting choices. Save through the dedicated preference helper, then bind the existing settings response to its actual canonical hash. An explicit Open settings suspends an attention review; recover any retained answer save before changing focus. Closing settings does not automatically reopen a paused review.

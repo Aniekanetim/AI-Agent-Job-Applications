@@ -1,5 +1,9 @@
 # Job-application working contract
 
+On a fresh workspace offer **Start fresh** or **Restore from private GitHub or a downloaded image** before collecting onboarding answers. Reuse an explicit choice. Existing users can open Settings → Backup & Recovery. Follow [Backup & Recovery](automation/backup/README.md) for optional continuous unencrypted backups, reader access disclosure and automatic restoration into a new folder.
+
+At startup run `npm run backup -- ensure` for an enabled backup. If `.local/recovery-required.json` exists, stop all intake, submissions, email mutations, publishing and scheduling. Follow automation/backup/README.md for verification only. Resume from saved checkpoints after recovery.
+
 ## Entry point and authority
 
 Read README.md, SETUP.md, unified_project_context.md, Job Context/README.md, Task Board/README.md and Application Workflow/application-workflow.md. Read automation/README.md before using supporting utilities or scheduling and Application Workflow/discovery-workflow.md before learning a site. Existing user instructions and scoped task instructions remain authoritative.
