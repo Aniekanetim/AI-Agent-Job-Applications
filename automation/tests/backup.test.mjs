@@ -43,10 +43,18 @@ test('incremental snapshots, history, older download, pause and stale writer',t=
   assert.throws(()=>sync(root,remote),/paused/);
   setting(root,'resume');
   put('Task Board/To Do/task.md','attempted');
+  put('new folder/日本 settings.json','new');
+  put('.local/new-service/preferences.json','{}');
+  put('.local/build/app.js','// build');
   const second=sync(root,remote);
   assert.notEqual(first.commit,second.commit);
   withRemote(remote,'42',client=>{
     assert.equal(client.history().length,2);
+    const current=client.download().image;
+    assert.ok(current.manifest.entries.some(e=>e.name==='new folder/日本 settings.json'));
+    assert.ok(current.manifest.entries.some(e=>e.name==='.local/new-service/preferences.json'));
+    assert.ok(current.manifest.entries.some(e=>e.name==='.local/build/app.js'));
+    assert.equal(current.manifest.format,'job-workspace-v2');
     const previous=client.download(first.commit).image;
     assert.equal(previous.blobs.get(previous.manifest.entries.find(e=>e.name.endsWith('task.md')).sha256).toString(),'prepared');
     assert.throws(()=>client.publish(previous,first.commit),/history/);
@@ -82,7 +90,7 @@ test('reject corrupt, unsafe, untrusted and busy snapshots',t=>{
   assert.throws(()=>validate(image),/Unsafe/);
   entry.name=original;
   put('AGENTS.md','other source');
-  assert.throws(()=>capture(root),/tracked source/);
+  assert.notEqual(capture(root).manifest.entries.find(e=>e.name==='AGENTS.md').sha256,image.manifest.entries.find(e=>e.name==='AGENTS.md').sha256);
   assert.throws(()=>restore(root,image,target),/trusted/);
   assert.ok(!fs.existsSync(target));
   put('AGENTS.md');
@@ -110,7 +118,54 @@ test('lost write access preserves prior commit and retry captures missed saves',
   assert.notEqual(updated.commit,old.commit);
   withRemote(remote,'42',client=>{
     const {image}=client.download();
-    assert.equal(image.manifest.entries.length,7);
+    assert.equal(image.manifest.entries.length,8);
     assert.equal(image.manifest.entries.find(e=>e.name.endsWith('onboarding-state.json')).size,15);
+  });
+});
+
+test('migrate v1 without rewriting it and recover after losing the source',t=>{
+  const {root,target,remote,put,git}=fixture(t);
+  const legacy=capture(root);
+  legacy.manifest.format='job-workspace-v1';
+  const first=withRemote(remote,null,c=>c.publish(legacy,null));
+  put('.local/backup/config.json',JSON.stringify({repo:'example/private',id:'42',enabled:true,commit:first}));
+  put('.local/browser/cli.config.json','{"headed":true}');
+  put('.local/receipts/one.txt','pending');
+  put('untracked preference.txt','private');
+  const next=sync(root,remote);
+  assert.equal(git('--git-dir',remote.url,'rev-parse',next.commit+'^').trim(),first);
+  assert.equal(git('--git-dir',remote.url,'show',next.commit+':.local/receipts/one.txt'),'pending');
+  assert.ok(JSON.parse(git('--git-dir',remote.url,'show',next.commit+':.local/recovery-required.json')).backupMirror);
+  const image=withRemote(remote,'42',client=>{
+    assert.equal(client.download(first).image.manifest.format,'job-workspace-v1');
+    return client.download().image;
+  });
+  fs.renameSync(root,root+'-unavailable');
+  restore(remote.url,image,target,{repo:next.repo,id:next.id,commit:next.commit},true);
+  assert.equal(git('-C',target,'remote'),'');
+  assert.equal(git('-C',target,'status','--porcelain'),'');
+  assert.equal(git('-C',target,'ls-files').trim().split('\n').length,4);
+  const c=JSON.parse(fs.readFileSync(path.join(target,'.local/backup/config.json')));
+  assert.equal(c.enabled,false);
+  assert.equal(c.commit,next.commit);
+  assert.ok(fs.existsSync(path.join(target,'.local/browser/cli.config.json')));
+  assert.equal(fs.readFileSync(path.join(target,'untracked preference.txt'),'utf8'),'private');
+  assert.throws(()=>setting(target,'resume'),/recovery/);
+});
+
+test('deletions and renames are reflected without losing earlier data',t=>{
+  const {root,remote,put}=fixture(t);
+  put('old/settings.json','saved');
+  put('temporary.txt','remove');
+  const old=connect(root,'example/private',remote);
+  fs.renameSync(path.join(root,'old'),path.join(root,'new'));
+  fs.unlinkSync(path.join(root,'temporary.txt'));
+  sync(root,remote);
+  withRemote(remote,'42',client=>{
+    const names=id=>client.download(id).image.manifest.entries.map(e=>e.name);
+    const current=names();
+    assert.ok(current.includes('new/settings.json'));
+    assert.ok(!current.includes('old/settings.json') && !current.includes('temporary.txt'));
+    assert.ok(names(old.commit).includes('temporary.txt'));
   });
 });

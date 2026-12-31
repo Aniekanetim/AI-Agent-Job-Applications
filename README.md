@@ -1,5 +1,7 @@
 # AI Agent Job Applications
 
+**Recovering a private backup?** If this checkout contains a root manifest.json and a backupMirror recovery marker, follow [standalone recovery](automation/backup/README.md#standalone-recovery-from-a-trusted-private-mirror) before running the application. You only need the trusted private mirror and local tools. No separate source checkout is required.
+
 On a fresh workspace offer **Start fresh** or **Restore from private GitHub or a downloaded image** before collecting onboarding answers. Reuse an explicit choice. Existing users can open Settings → Backup & Recovery. Follow [Backup & Recovery](automation/backup/README.md) for optional continuous unencrypted backups, reader access disclosure and automatic restoration into a new folder.
 
 A portable, autonomous job-application workflow. Job-alert emails and manual tickets supply work. Self-contained candidate role profiles supply the facts and instructions. The agent reuses learned website navigation, discovers unfamiliar steps, submits applications and records confirmed outcomes.

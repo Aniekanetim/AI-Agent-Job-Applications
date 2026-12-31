@@ -35,78 +35,70 @@ function allowed(name, source) {
 function scan(name, bytes, source) {
   if (bytes.length > maxFile) throw Error('File exceeds the 80 MiB backup limit.');
   if (/\bAKIA[A-Z0-9]{16}\b/.test(bytes.toString('utf8'))) throw Error('Possible access key.');
+  if (/\bBearer\s+[A-Za-z0-9_.-]{24,}|(?:password|access[_-]?token|refresh[_-]?token|api[_-]?key|client[_-]?secret)["']?\s*[:=]\s*["'][^"'\s]{8,}["']/i.test(bytes.toString('utf8')) &&
+      !/^(?:\.local\/build\/)?automation\/tests\//.test(name))
+    throw Error('Possible embedded secret. Review locally: '+name);
   if (source && !name.endsWith('.env.example')) {
     if (/-----BEGIN (?:\w+ )?PRIVATE KEY-----|(?:gh[pousr]_|github_pat_|sk_live_|am_live_)[A-Za-z0-9_-]{16,}|https?:\/\/[^\s/@"']+:[^\s/@"']+@(?!example\.test\/)/i.test(bytes.toString('utf8')))
       throw Error('Possible embedded credential in project source.');
     return;
   }
-  if (secret.test(bytes.toString('utf8')) || /(?:^|\/)(?:storage[-_]?state|cookies|credentials|session-storage)[^/]*\.json$/i.test(name))
+  if (secret.test(bytes.toString('utf8').replace(/\bwork authorization:/gi,'work eligibility:')) || /(?:^|\/)(?:storage[-_]?state|cookies|credentials|session-storage)[^/]*\.json$/i.test(name))
     throw Error('Possible secret in an included file. Inspect locally before backup: ' + name);
 }
 function git(root, ...args) {
   return execFileSync('git', ['-C', root, ...args], { encoding:'utf8', windowsHide:true, maxBuffer: 16*1024*1024 });
 }
 
+// V2 captures the tree by default. V1's allowlist is only for decoding old images.
+export function excluded(name) {
+  if (name === '.local/backup/config.json') return false;
+  if (/(?:^|\/)(?:\.env(?:\.(?!example$).*)?|\.yarnrc(?:\.yml)?|\.pypirc|\.git-credentials|\.docker|\.kube|\.azure|\.config\/gh|\.local\/backup\/.*)$/i.test(name)) return true;
+  if (/^\.local\/pr\d+-(?:extra\.txt|.*tests\.log|settings\.log)$/.test(name)) return true;
+  return name.split('/').some(p => (unsafe.test(p) && p !== '.env.example') ||
+    /^(?:\.npmrc|\.netrc|\.aws|\.gnupg|\.cache|\.hg|\.svn|\.github|__pycache__|\.DS_Store|.*\.(?:har|p12|kdbx|job-backup\.gz|tmp|tsbuildinfo)|id_(?:rsa|ed25519)|(?:credentials?|cookies?|passwords?|secrets?|tokens?|sessions?|session-storage|browser-profile|raw-traffic|network-traffic)(?:[._-].*)?)$/i.test(p)) ||
+    /^(?:output\/playwright|\.local\/(?:ownership|backup|browsers|check|pr\d+(?:-final|-rehearsal)?|cv-review-tests|role-tests))(?:\/|$)/i.test(name) ||
+    /^\.local\/(?:recovery-(?:required|complete)\.json|browser\/effective-[a-f0-9]+\.json)$/i.test(name) ||
+    /(?:^|\/)(?:.*[-_.])?(?:auth-state|storage[-_]?state|cookies|credentials|private-key|access-token|refresh-token)(?:\.|$)/i.test(name);
+}
+
 export function capture(root) {
-  const source = new Set(git(root, 'ls-files', '-z').split('\0').filter(Boolean));
-  const head = git(root, 'rev-parse', 'HEAD').trim();
-  if (git(root,'status','--porcelain','--untracked-files=no')) throw Error('Commit or restore tracked source changes before backup so a trusted checkout can reproduce the image.');
-  const blobs = new Map(), entries = [], seen = new Set();
-  let total = 0;
-  function add(name, referenced = false) {
-    if (seen.has(name)) return;
-    const tracked = source.has(name);
-    if (!allowed(name, tracked) && !referenced) return;
-    safeName(name);
-    let file = root;
-    for (const segment of name.split('/')) {
-      file = path.join(file, segment);
-      if (fs.lstatSync(file).isSymbolicLink()) throw Error('Linked files cannot be backed up.');
-    }
-    const st = fs.statSync(file);
-    if (!st.isFile() || st.size > maxFile || (total += st.size) > maxImage) throw Error('Unsupported file or image size.');
-    const bytes = fs.readFileSync(file);
-    scan(name, bytes, tracked);
-    const sha256 = digest(bytes);
-    entries.push({ name, source: tracked, sha256, size: bytes.length });
-    blobs.set(sha256, bytes);
-    seen.add(name);
-  }
-  for (const name of source) {
-    if (!allowed(name,true)) throw Error("Unsupported tracked source. Review the backup allowlist before continuing.");
-    add(name);
+  const source = new Set(git(root,'ls-files','-z').split('\0').filter(Boolean));
+  const head = git(root,'rev-parse','HEAD').trim();
+  const entries=[], blobs=new Map();
+  let total=0;
+  function add(name,bytes) {
+    if (bytes.length > maxFile || (total+=bytes.length)>maxImage) throw Error('Unsupported file or image size.');
+    const sha256=digest(bytes);
+    entries.push({name,source:source.has(name),sha256,size:bytes.length});
+    blobs.set(sha256,bytes);
   }
   function walk(dir) {
-    if (!fs.existsSync(path.join(root,dir))) return;
-    if (fs.lstatSync(path.join(root,dir)).isSymbolicLink()) throw Error('Linked storage requires separate migration.');
-    for (const item of fs.readdirSync(path.join(root,dir), { withFileTypes:true })) {
-      const name = dir + '/' + item.name;
-      if (unsafe.test(item.name) || dir === '.local' && item.isDirectory() && !records.has(item.name) && item.name !== 'browser') continue;
-      if (item.isSymbolicLink()) throw Error('Linked private files cannot be backed up.');
-      if (item.isDirectory()) walk(name);
-      else add(name);
+    for (const item of fs.readdirSync(path.join(root,dir),{withFileTypes:true})) {
+      const name=dir ? dir+'/'+item.name : item.name;
+      if (excluded(name)) continue;
+      safeName(name);
+      const file=path.join(root,name);
+      if (item.isSymbolicLink()) throw Error('Linked files require separate migration: '+name);
+      if (item.isDirectory()) {
+        if (fs.existsSync(path.join(file,'.git'))) throw Error('Review nested checkout: '+name);
+        walk(name);
+      } else {
+        if (!item.isFile() || fs.statSync(file).size>maxFile) throw Error('Unsupported file: '+name);
+        add(name,fs.readFileSync(file));
+      }
     }
   }
-  for (const dir of [...roots,'.local']) walk(dir);
-  for (const name of fs.readdirSync(root)) if (name.endsWith('.local.md')) add(name);
-  // Only follow local references recorded by canonical state, never paths in email bodies.
-  for (const entry of entries) {
-    if (!entry.name.startsWith('.local/') || !stores.has(entry.name.slice(7))) continue;
-    const data = JSON.parse(blobs.get(entry.sha256).toString().replace(/^\uFEFF/, ''));
-    JSON.stringify(data, (key, value) => {
-      if (typeof value === 'string' && /^(path|.*Reference|.*Evidence)$/i.test(key) && extra(value) &&
-          fs.existsSync(path.join(root, safeName(value)))) add(value, true);
-      return value;
-    });
+  walk('');
+  // Keep the destination and preference without locks, errors or a self-referential commit ID.
+  const config=path.join(root,'.local/backup/config.json');
+  if (fs.existsSync(config)) {
+    for (const p of [path.dirname(config),config]) if (fs.lstatSync(p).isSymbolicLink()) throw Error('Linked backup config.');
+    const {repo,id,enabled}=JSON.parse(fs.readFileSync(config));
+    if (repo) add('.local/backup/config.json',Buffer.from(JSON.stringify({schemaVersion:2,repo,id,enabled:!!enabled})));
   }
-  entries.sort((a,b) => a.name < b.name ? -1 : 1);
-  const manifest = { format:'job-workspace-v1', revision:head, entries };
-  if (entries.some(e=>!e.source)) {
-    const names=entries.filter(e=>!e.source).map(e=>e.name);
-    const ignored=execFileSync("git",["-C",root,"check-ignore","--no-index","-z","--stdin"],{input:names.join("\0")+"\0",encoding:"utf8",windowsHide:true,maxBuffer:16*1024*1024});
-    if (ignored.split("\0").length!==names.length+1) throw Error("Private files must be Git-ignored before backup.");
-  }
-  return validate({ manifest, blobs });
+  entries.sort((a,b)=>a.name<b.name?-1:1);
+  return validate({manifest:{format:'job-workspace-v2',revision:head,entries},blobs});
 }
 
 function extra(name) {
@@ -115,16 +107,16 @@ function extra(name) {
 }
 export function validate(image) {
   const { manifest:m, blobs } = image;
-  if (m.format !== 'job-workspace-v1' || !/^[a-f0-9]{40,64}$/.test(m.revision) || !Array.isArray(m.entries) || m.entries.length > 50000)
+  if (!['job-workspace-v1','job-workspace-v2'].includes(m.format) || !/^[a-f0-9]{40,64}$/.test(m.revision) || !Array.isArray(m.entries) || m.entries.length > 50000)
     throw Error('Unsupported or corrupt recovery image.');
   const names = new Set();
   let total = 0;
   for (const e of m.entries) {
     const key = safeName(e.name).toLowerCase(), bytes = blobs.get(e.sha256);
-    if (!/^[a-f0-9]{64}$/.test(e.sha256) || names.has(key) || typeof e.source !== 'boolean' || !(allowed(e.name,e.source) || !e.source && extra(e.name)) ||
+    if (!/^[a-f0-9]{64}$/.test(e.sha256) || names.has(key) || typeof e.source !== 'boolean' || (m.format==='job-workspace-v2' ? excluded(e.name) || key==='manifest.json' || key.startsWith('manifest.json/') : !(allowed(e.name,e.source) || !e.source && extra(e.name))) ||
         !bytes || bytes.length !== e.size || digest(bytes) !== e.sha256 || (total += bytes.length) > maxImage)
       throw Error('Invalid image entry, size, collision or checksum.');
-    scan(e.name, bytes, e.source);
+    scan(e.name, bytes, e.source || e.name.startsWith('.local/build/') || /\.[cm]?js$/.test(e.name));
     names.add(key);
   }
   for (const required of ['.gitignore','package.json','package-lock.json','AGENTS.md'])
