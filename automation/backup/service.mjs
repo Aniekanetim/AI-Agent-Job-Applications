@@ -67,7 +67,6 @@ export function connect(root,repo,remote=github(repo)) {
     const current = config(root);
     const old = current?.previous ?? current;
     if (old?.enabled) throw Error('Pause the current connection before changing destinations.');
-    const image = consistent(root);
     return withRemote(remote,old?.repo===repo ? old.id : null, client=>{
       const head = client.tip();
       if (head && !(old?.repo===repo && old.commit===head)) {
@@ -75,9 +74,9 @@ export function connect(root,repo,remote=github(repo)) {
         if (!restored || restored.origin?.id !== client.id || restored.origin?.commit !== head)
           throw Error('Existing history requires restore from the latest verified commit. Never overwrite another workspace.');
       }
-      const c = {schemaVersion:1,repo,id:client.id,enabled:true,commit:head,manifest:null,verifiedAt:null};
+      const c = {schemaVersion:2,repo,id:client.id,enabled:true,commit:head,manifest:null,verifiedAt:null};
       write(root,'config.json',c);
-      return push(root,client,c,image);
+      return push(root,client,c,consistent(root));
     });
   });
 }
@@ -88,7 +87,7 @@ function readRecoveryRecord(root) {
 function push(root,client,c,image) {
   const hash = digest(JSON.stringify(image.manifest));
   const commit = client.publish(image,c.commit,!c.commit && !c.manifest);
-  const updated = {...c,commit,manifest:hash,verifiedAt:new Date().toISOString(),error:null};
+  const updated = {...c,schemaVersion:2,commit,manifest:hash,verifiedAt:new Date().toISOString(),error:null};
   write(root,'config.json',updated);
   return updated;
 }
@@ -116,6 +115,7 @@ export function sync(root,remote) {
 }
 export function setting(root,action) {
   return exclusive(root,'sync',()=>{
+    if (recovery(root)) throw Error('Finish workspace recovery first.');
     const c=config(root);
     if (!c?.repo) throw Error('Connect a private repository first.');
     const next = action==='disconnect' ? {schemaVersion:1,enabled:false,repo:null,previous:{repo:c.repo,id:c.id,commit:c.commit}} : {...c,enabled:action==='resume'};

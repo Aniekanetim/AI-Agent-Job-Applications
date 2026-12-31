@@ -62,28 +62,7 @@ export function withRemote(remote, expectedId, operation) {
       git(['fetch','--no-tags','--quiet','--depth='+depth,remote.url,branch]);
       if (git(['rev-parse','FETCH_HEAD']).toString().trim() !== head) throw Error('Remote changed during transfer.');
     }
-    function read(commit) {
-      if (!oid.test(commit)) throw Error('Invalid commit.');
-      const manifest = JSON.parse(git(['show',commit+':manifest.json']).toString());
-      if (manifest.format !== 'job-workspace-v1' || !Array.isArray(manifest.entries) || manifest.entries.length > 50000)
-        throw Error('Unsupported backup repository.');
-      const ids = [...new Set(manifest.entries.map(e=>e.sha256))];
-      if (ids.some(key=>!/^[0-9a-f]{64}$/.test(key))) throw Error('Invalid object identifier.');
-      const raw = git(['cat-file','--batch'],ids.map(key=>commit+':files/'+key+'\n').join(''));
-      const blobs = new Map();
-      let pos=0;
-      for (const key of ids) {
-        const end = raw.indexOf(10,pos);
-        const header = /^([a-f0-9]{40}) blob (\d+)$/.exec(raw.toString('ascii',pos,end));
-        if (!header || end < pos) throw Error('Missing backup object.');
-        pos=end+1;
-        const bytes = raw.subarray(pos,pos+Number(header[2]));
-        if (digest(bytes) !== key) throw Error('Corrupt backup object.');
-        blobs.set(key,bytes);
-        pos+=bytes.length+1;
-      }
-      return validate({manifest,blobs});
-    }
+    const read = commit => readSnapshot(git,commit);
     function download(commit) {
       const head = tip();
       if (!head) throw Error('No backup exists yet.');
@@ -127,7 +106,12 @@ export function withRemote(remote, expectedId, operation) {
       if (before) line('from '+before);
       line('deleteall');
       file('manifest.json',manifest);
-      for (const key of new Set(image.manifest.entries.map(e=>e.sha256))) file('files/'+key,image.blobs.get(key));
+      if (image.manifest.format==='job-workspace-v2') {
+        file('.local/recovery-required.json', Buffer.from(JSON.stringify({backupMirror:true})));
+        for (const e of image.manifest.entries) file(e.name,image.blobs.get(e.sha256));
+      } else {
+        for (const key of new Set(image.manifest.entries.map(e=>e.sha256))) file('files/'+key,image.blobs.get(key));
+      }
       line(''); line('done');
       git(['fast-import','--quiet','--done'],Buffer.concat(chunks));
       const commit = git(['rev-parse',branch]).toString().trim();
@@ -139,4 +123,45 @@ export function withRemote(remote, expectedId, operation) {
     }
     return operation({id,tip,history,download,publish});
   } finally { fs.rmSync(dir,{recursive:true,force:true}); }
+}
+
+export function readSnapshot(git,commit) {
+  if (!oid.test(commit)) throw Error('Invalid commit.');
+  const manifest = JSON.parse(git(['show',commit+':manifest.json']).toString());
+  if (!['job-workspace-v1','job-workspace-v2'].includes(manifest.format) || !Array.isArray(manifest.entries) || manifest.entries.length > 50000)
+    throw Error('Unsupported backup repository.');
+  const ids = [...new Set(manifest.entries.map(e=>e.sha256))];
+  if (ids.some(key=>!/^[0-9a-f]{64}$/.test(key))) throw Error('Invalid object identifier.');
+  const objects=new Map();
+  if (manifest.format==='job-workspace-v2') {
+    const paths=new Map();
+    for (const row of git(['ls-tree','-rz',commit]).toString().split('\0').filter(Boolean)) {
+      const match=/^100644 blob ([0-9a-f]{40})\t(.+)$/u.exec(row);
+      if (!match) throw Error('Unexpected file type in mirror.');
+      paths.set(match[2],match[1]);
+    }
+    if (!paths.delete('manifest.json') || !paths.delete('.local/recovery-required.json'))
+      throw Error('Missing mirror metadata.');
+    for (const e of manifest.entries) {
+      const sha=paths.get(e.name);
+      if (!sha || objects.has(e.sha256) && objects.get(e.sha256)!==sha) throw Error('Missing or inconsistent mirror file.');
+      objects.set(e.sha256,sha);
+      paths.delete(e.name);
+    }
+    if (paths.size) throw Error('Unexpected files in mirror.');
+  }
+  const raw = git(['cat-file','--batch'],ids.map(key=>(objects.get(key) ?? commit+':files/'+key)+'\n').join(''));
+  const blobs = new Map();
+  let pos=0;
+  for (const key of ids) {
+    const end = raw.indexOf(10,pos);
+    const header = /^([a-f0-9]{40}) blob (\d+)$/.exec(raw.toString('ascii',pos,end));
+    if (!header || end < pos) throw Error('Missing backup object.');
+    pos=end+1;
+    const bytes = raw.subarray(pos,pos+Number(header[2]));
+    if (digest(bytes) !== key) throw Error('Corrupt backup object.');
+    blobs.set(key,bytes);
+    pos+=bytes.length+1;
+  }
+  return validate({manifest,blobs});
 }

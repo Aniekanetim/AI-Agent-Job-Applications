@@ -1,8 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { spawn } from 'node:child_process';
-import { github, withRemote, repositoryName } from './github.mjs';
+import { spawn, execFileSync } from 'node:child_process';
+import { github, withRemote, repositoryName, readSnapshot } from './github.mjs';
 import { digest, pack, unpack } from './image.mjs';
 import { restore, rebuild } from './restore.mjs';
 import { config, connect, consistent, running, sync, setting, watch, recovery } from './service.mjs';
@@ -27,9 +27,19 @@ function summary(image) {
     fingerprint:digest(JSON.stringify(image.manifest))};
 }
 
+function install(image,origin,portable) {
+  const result=restore(root,image,opt('to'),origin,portable);
+  print(result);
+  if (!args.includes('--offline')) {
+    try { rebuild(result.target); print({dependencies:'rebuilt'}); }
+    catch { throw Error('Files restored. Retry npm ci --ignore-scripts and npm run build in the new workspace.'); }
+  }
+}
+
 function finish() {
   const file = path.join(root,'.local/recovery-required.json');
   const state = JSON.parse(fs.readFileSync(file,'utf8'));
+  if (state.backupMirror) throw Error('Run recover into a new directory first.');
   const name = opt('evidence');
   if (!/^\.local\/[A-Za-z0-9_-]+\.json$/.test(name??'')) throw Error('Supply the new machine verification report.');
   if (fs.lstatSync(path.join(root,name)).isSymbolicLink()) throw Error("Use a local verification report.");
@@ -47,7 +57,19 @@ function finish() {
 }
 
 try {
-  if (action==='ensure') {
+  if (action==='recover') {
+    const expected=opt('commit');
+    const git=(args,input)=>execFileSync('git',args,{cwd:root,input,windowsHide:true,maxBuffer:300*1024*1024});
+    if (!/^[a-f0-9]{40}$/.test(expected??'') || git(['rev-parse','HEAD']).toString().trim()!==expected)
+      throw Error('Supply the verified private backup commit with --commit.');
+    const image=readSnapshot(git,expected);
+    if (image.manifest.format!=='job-workspace-v2') throw Error('This snapshot predates standalone recovery.');
+    const entry=image.manifest.entries.find(e=>e.name==='.local/backup/config.json');
+    const binding=entry && JSON.parse(image.blobs.get(entry.sha256));
+    const origin=binding ? {repo:repositoryName(binding.repo),id:binding.id,commit:expected} : null;
+    print(summary(image));
+    if (!args.includes('--preview')) install(image,origin,true);
+  } else if (action==='ensure') {
     if (fs.existsSync(path.join(root,'.local/backup/config.json'))) start();
   } else if (action==='watch') await watch(root);
   else if (action==='preview') print(summary(consistent(root)));
@@ -98,15 +120,11 @@ try {
     } else if (action==='restore') {
       print({origin,...summary(image)});
       if (!args.includes('--preview')) {
-        const result=restore(root,image,opt('to'),origin);
-        print(result);
-        if (!args.includes('--offline')) {
-          try { rebuild(result.target); print({dependencies:'rebuilt'}); }
-          catch { throw Error('Files restored. Dependency installation failed. Retry npm ci --ignore-scripts and npm run build in the new workspace.'); }
-        }
+        const verifiedFile=file && opt('sha256')===digest(fs.readFileSync(file));
+        install(image,origin,!!verifiedFile || !!origin && !!opt('commit'));
       }
     }
-  } else if (action==='help') console.log('Backup & Recovery: preview | connect --repo OWNER/REPO [--create] --accept-readable | status | sync | pause | resume | disconnect | history | verify | download --out FILE | restore (--repo OWNER/REPO [--commit SHA] | --file FILE) (--preview | --to NEW_DIR [--offline]) | finish --evidence .local/report.json');
+  } else if (action==='help') console.log('Backup & Recovery: recover --commit VERIFIED_SHA --to NEW_DIR | preview | connect --repo OWNER/REPO [--create] --accept-readable | status | sync | pause | resume | disconnect | history | verify | download --out FILE | restore (--repo OWNER/REPO [--commit SHA] | --file FILE) (--preview | --to NEW_DIR [--offline]) | finish --evidence .local/report.json');
   else throw Error('Unknown backup command.');
 } catch(e) {
   console.error(e.code || e instanceof SyntaxError ? 'Backup operation failed. Inspect local configuration and file access.' : e.message);

@@ -2,7 +2,7 @@
 
 On a fresh workspace offer **Start fresh** or **Restore from private GitHub or a downloaded image** before collecting onboarding answers. Reuse an explicit choice. Existing users can open Settings → Backup & Recovery. Follow [Backup & Recovery](automation/backup/README.md) for optional continuous unencrypted backups, reader access disclosure and automatic restoration into a new folder.
 
-At startup run `npm run backup -- ensure` for an enabled backup. If `.local/recovery-required.json` exists, stop all intake, submissions, email mutations, publishing and scheduling. Follow automation/backup/README.md for verification only. Resume from saved checkpoints after recovery.
+At startup run `npm run backup -- ensure` for an enabled backup. If `.local/recovery-required.json` exists, stop all intake, submissions, email mutations, publishing and scheduling. Follow automation/backup/README.md for verification only. With a backupMirror marker, use the recover command with the verified private commit to install in a new directory before verifying. Never operate directly in the mirror. Resume from saved checkpoints after recovery.
 
 ## Entry point and authority
 
