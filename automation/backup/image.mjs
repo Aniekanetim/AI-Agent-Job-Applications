@@ -52,7 +52,7 @@ function git(root, ...args) {
 
 // V2 captures the tree by default. V1's allowlist is only for decoding old images.
 export function excluded(name) {
-  if (name === '.local/backup/config.json') return false;
+  if (name === '.local/backup/config.json' || /^(?:\.local\/build\/)?automation\/attention\/session-state\.(?:ts|js)$/.test(name)) return false;
   if (/(?:^|\/)(?:\.env(?:\.(?!example$).*)?|\.yarnrc(?:\.yml)?|\.pypirc|\.git-credentials|\.docker|\.kube|\.azure|\.config\/gh|\.local\/backup\/.*)$/i.test(name)) return true;
   if (/^\.local\/pr\d+-(?:extra\.txt|.*tests\.log|settings\.log)$/.test(name)) return true;
   return name.split('/').some(p => (unsafe.test(p) && p !== '.env.example') ||
@@ -90,6 +90,11 @@ export function capture(root) {
     }
   }
   walk('');
+  const captured=new Set(entries.map(e=>e.name));
+  for (const name of source) {
+    if (!captured.has(name) && fs.existsSync(path.join(root,name)))
+      throw Error('A tracked file was omitted. Review the backup exclusions: '+name);
+  }
   // Keep the destination and preference without locks, errors or a self-referential commit ID.
   const config=path.join(root,'.local/backup/config.json');
   if (fs.existsSync(config)) {

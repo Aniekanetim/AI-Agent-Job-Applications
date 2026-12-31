@@ -169,3 +169,17 @@ test('deletions and renames are reflected without losing earlier data',t=>{
     assert.ok(names(old.commit).includes('temporary.txt'));
   });
 });
+
+test('session implementation travels, session data stays private and excluded tracked files fail closed',t=>{
+  const {root,put,git}=fixture(t);
+  put('automation/attention/session-state.ts','export const active = false;');
+  put('.local/build/automation/attention/session-state.js','export const active = false;');
+  git('-C',root,'add','automation/attention/session-state.ts');
+  const names=capture(root).manifest.entries.map(e=>e.name);
+  assert.ok(names.includes('automation/attention/session-state.ts'));
+  assert.ok(names.includes('.local/build/automation/attention/session-state.js'));
+  assert.ok(!names.includes('.local/browser/session.json'));
+  put('missing/session.json');
+  git('-C',root,'add','missing/session.json');
+  assert.throws(()=>capture(root),/tracked file was omitted/);
+});
